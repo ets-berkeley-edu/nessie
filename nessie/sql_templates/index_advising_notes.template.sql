@@ -110,9 +110,17 @@ DROP TABLE IF EXISTS {rds_schema_advising_notes}.advising_notes CASCADE;
 
 CREATE TABLE {rds_schema_advising_notes}.advising_notes AS (
 SELECT sis.sid AS student_sid, sis.id, sis.note_body, sis.advisor_sid,
-       NULL::varchar AS advisor_uid, NULL::varchar AS advisor_first_name, NULL::varchar AS advisor_last_name,
+       sisa.uid AS advisor_uid, sisa.first_name AS advisor_first_name, sisa.last_name AS advisor_last_name,
        sis.note_category, sis.note_subcategory, FALSE AS is_private, sis.created_by, sis.created_at, sis.updated_at
 FROM {rds_schema_sis_advising_notes}.advising_notes sis
+-- BOA no longer looks advisors up in LDAP when parsing search results, so fill in advisor name and UID here. The author
+-- index is keyed by UID, and a SID could in theory map to more than one; pick one deterministically to avoid duplicating notes.
+LEFT JOIN (
+  SELECT DISTINCT ON (sid) sid, uid, first_name, last_name
+  FROM {rds_schema_advising_notes}.advising_note_authors
+  WHERE sid IS NOT NULL
+  ORDER BY sid, uid
+) sisa ON sis.advisor_sid = sisa.sid
 UNION
 SELECT ascn.sid AS student_sid, ascn.id,
        COALESCE(ascn.subject, '') || ' ' || COALESCE(ascn.body, '') AS note_body,
