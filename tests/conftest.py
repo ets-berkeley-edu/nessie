@@ -40,6 +40,12 @@ if os.environ.get('NESSIE_ENV') != 'testext':
 # Per-test customizations could be supported via a fixture scope of 'function' and
 # the @pytest.mark.parametrize annotation.
 
+@pytest.fixture(autouse=True)
+def _isolate_secrets_env(monkeypatch):
+    """Keep a developer's shell setting from changing which Secrets Manager environment tests infer."""
+    monkeypatch.delenv('NESSIE_SECRETS_ENV', raising=False)
+
+
 @pytest.fixture(scope='session')
 def app(request):
     """Fixture application object, shared by all tests."""

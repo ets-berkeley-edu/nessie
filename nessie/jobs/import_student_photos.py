@@ -28,7 +28,7 @@ from time import sleep
 from flask import current_app as app
 
 from nessie.externals import s3
-from nessie.externals.cal1card_photo_api import get_cal1card_photo
+from nessie.externals.cal1card_photo_api import cal1card_api_auth, get_cal1card_photo
 from nessie.jobs.background_job import BackgroundJob, BackgroundJobError
 from nessie.lib.metadata import update_photo_import_status
 from nessie.lib.queries import get_active_student_ids, get_attributes_for_uids, get_sids_with_photos
@@ -50,6 +50,8 @@ class ImportStudentPhotos(BackgroundJob):
         photo_not_found = []
         index = 0
 
+        auth = cal1card_api_auth() if students else None
+
         for csid in students.keys():
             index += 1
             app.logger.info(f'Fetching photo for SID {csid}, ({index} of {len(students)})')
@@ -59,7 +61,7 @@ class ImportStudentPhotos(BackgroundJob):
                 failures.append(csid)
                 continue
 
-            photo = get_cal1card_photo(uid)
+            photo = get_cal1card_photo(uid, auth=auth)
             if photo:
                 s3_photo_key = f"{app.config['LOCH_S3_CAL1CARD_PHOTOS_PATH']}/{uid}.jpg"
                 if s3.upload_data(photo, s3_photo_key, bucket=app.config['LOCH_S3_PUBLIC_BUCKET']):

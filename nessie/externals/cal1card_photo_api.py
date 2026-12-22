@@ -27,14 +27,18 @@ ENHANCEMENTS, OR MODIFICATIONS.
 from flask import current_app as app
 from requests.auth import HTTPBasicAuth
 
+from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
 
 """Official access to Cal1Card photos."""
 
+CAL1CARD_SECRET_ID = 'cal1card-photo-api'  # noqa: S105
 
-def get_cal1card_photo(uid):
-    response = _get_cal1card_photo(uid)
+
+def get_cal1card_photo(uid, auth=None):
+    """Fetch a photo. Callers making many requests should build auth once with cal1card_api_auth() and pass it in."""
+    response = _get_cal1card_photo(uid, auth=auth)
     if response:
         return response.content
     else:
@@ -45,11 +49,14 @@ def get_cal1card_photo(uid):
 
 
 @fixture('cal1card_photo_{uid}.jpg')
-def _get_cal1card_photo(uid, mock=None):
+def _get_cal1card_photo(uid, auth=None, mock=None):
     url = http.build_url(f"{app.config['CAL1CARD_PHOTO_API_URL']}/v1/thumbnail/{uid}", {'id-type': 'campus-uid'})
     with mock(url):
-        return http.request(url, auth=cal1card_api_auth(), timeout=app.config['CAL1CARD_PHOTO_API_TIMEOUT'])
+        return http.request(url, auth=auth or cal1card_api_auth(), timeout=app.config['CAL1CARD_PHOTO_API_TIMEOUT'])
 
 
 def cal1card_api_auth():
-    return HTTPBasicAuth(app.config['CAL1CARD_PHOTO_API_USERNAME'], app.config['CAL1CARD_PHOTO_API_PASSWORD'])
+    secret = secrets_manager.get_secret(CAL1CARD_SECRET_ID)
+    if not secret:
+        raise RuntimeError(f'Cal1Card photo API credentials unavailable (secret id {CAL1CARD_SECRET_ID})')
+    return HTTPBasicAuth(secret['username'], secret['password'])

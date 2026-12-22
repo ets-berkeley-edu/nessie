@@ -73,8 +73,9 @@ AWS_SECRET_ACCESS_KEY = 'secret'  # noqa: S105
 AWS_REGION = 'aws region'
 AWS_S3_SESSION_DURATION = 3600
 
-# Local stand-ins for Secrets Manager secrets, keyed by secret id (e.g., 'canvas-data-2'); each value replaces the whole secret.
-# Set in a gitignored {NESSIE_ENV}-local.py file, never here. Ignored in prod.
+# Stand-ins for Secrets Manager secrets, keyed by secret id (e.g., 'canvas-data-2'); each value replaces the whole secret.
+# For fake or non-sensitive values only (tests, local mock servers); never put real credentials here or in local configs.
+# Ignored in prod.
 SECRETS_OVERRIDES = {}
 
 ASC_ATHLETES_API_URL = 'https://secreturl.berkeley.edu/intensives.php'
@@ -105,8 +106,6 @@ BOAC_REFRESHERS = [
 ]
 
 CAL1CARD_PHOTO_API_URL = 'https://secreturl.berkeley.edu/photos'
-CAL1CARD_PHOTO_API_USERNAME = 'secretuser'
-CAL1CARD_PHOTO_API_PASSWORD = 'secretpassword'  # noqa: S105
 CAL1CARD_PHOTO_API_THROTTLE = 0.5
 CAL1CARD_PHOTO_API_TIMEOUT = 15
 

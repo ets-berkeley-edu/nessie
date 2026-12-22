@@ -23,6 +23,8 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
+from tests.util import override_config
+
 
 class TestStatusController:
     """Status API."""
@@ -35,6 +37,16 @@ class TestStatusController:
         assert api_json['ebEnvironment'] is None
         assert api_json['jobSchedulingEnabled'] is True
         assert api_json['nessieEnv'] == 'test'
+
+    def test_config_reports_url_but_no_secrets(self, app, client):
+        """Exposes the Cal1Card URL and none of the secret values or config names."""
+        secret = {'username': 'u-sentinel', 'password': 'p-sentinel'}
+        with override_config(app, 'SECRETS_OVERRIDES', {'cal1card-photo-api': secret}):
+            response = client.get('/api/config')
+        assert response.json['cal1cardPhotoApiUrl'] == app.config['CAL1CARD_PHOTO_API_URL']
+        body = response.get_data(as_text=True)
+        for sentinel in ('u-sentinel', 'p-sentinel', 'secretsOverrides', 'cal1cardPhotoApiUsername', 'cal1cardPhotoApiPassword'):
+            assert sentinel not in body
 
     def test_ping(self, client):
         """Answers the phone when pinged."""

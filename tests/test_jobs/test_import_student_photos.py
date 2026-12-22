@@ -25,19 +25,23 @@ ENHANCEMENTS, OR MODIFICATIONS.
 
 import logging
 
-from nessie.externals import rds, s3
+from nessie.externals import rds, s3, secrets_manager
 from tests.util import capture_app_logs, mock_s3
 
 
 class TestImportStudentPhotos:
 
-    def test_import_student_photos(self, app, student_tables, caplog):  # noqa: ARG002
+    def test_import_student_photos(self, app, student_tables, caplog, monkeypatch):  # noqa: ARG002
         from nessie.jobs.import_student_photos import ImportStudentPhotos
+        get_secret = secrets_manager.get_secret
+        secret_ids = []
+        monkeypatch.setattr(secrets_manager, 'get_secret', lambda secret_id: secret_ids.append(secret_id) or get_secret(secret_id))
         caplog.set_level(logging.DEBUG)
         with capture_app_logs(app):
             with mock_s3(app):
                 result = ImportStudentPhotos().run_wrapped()
                 assert result == 'Student photo import completed: 1 succeeded, 7 had no photo available, 0 failed.'
+                assert secret_ids == ['cal1card-photo-api']
                 response = s3.get_keys_with_prefix('cal1card-data/photos')
                 assert len(response) == 1
                 assert response[0] == 'cal1card-data/photos/61889.jpg'

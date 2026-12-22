@@ -66,6 +66,22 @@ class TestDeploymentEnv:
             secrets_manager.get_secret_name('canvas-data-2')
 
 
+    def test_env_var_selects_environment(self, monkeypatch):
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
+        monkeypatch.delenv('EB_ENVIRONMENT', raising=False)
+        assert secrets_manager.get_secret_name('canvas-data-2') == 'nessie/qa/canvas-data-2'
+
+    def test_env_var_takes_precedence_over_eb_environment(self, monkeypatch):
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'dev')
+        monkeypatch.setenv('EB_ENVIRONMENT', 'nessie-highlands-prod')
+        assert secrets_manager.get_secret_name('canvas-data-2') == 'nessie/dev/canvas-data-2'
+
+    def test_invalid_env_var_raises(self, monkeypatch):
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'staging')
+        with pytest.raises(ValueError, match='NESSIE_SECRETS_ENV'):
+            secrets_manager.get_secret_name('canvas-data-2')
+
+
 class TestGetSecret:
 
     def test_fetches_secret_for_deployment_env(self, app, secrets_mock, monkeypatch):  # noqa: ARG002
