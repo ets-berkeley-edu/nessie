@@ -73,6 +73,10 @@ AWS_SECRET_ACCESS_KEY = 'secret'  # noqa: S105
 AWS_REGION = 'aws region'
 AWS_S3_SESSION_DURATION = 3600
 
+# Local stand-ins for Secrets Manager secrets, keyed by secret id (e.g., 'canvas-data-2'); each value replaces the whole secret.
+# Set in a gitignored {NESSIE_ENV}-local.py file, never here. Ignored in prod.
+SECRETS_OVERRIDES = {}
+
 ASC_ATHLETES_API_URL = 'https://secreturl.berkeley.edu/intensives.php'
 ASC_ATHLETES_API_KEY = 'secret'
 # We cut over on this day of the year, on or about August 1.
@@ -121,7 +125,6 @@ CANVAS_BERKELEY_ACCOUNT_ID = 1
 CANVAS_HTTP_URL = 'https://wottsamatta.instructure.com'
 CANVAS_HTTP_TOKENS = ['yet another secret', 'in a list of secrets']
 
-CD2_SECRET_NAME = '<secret-string>'  # noqa: S105
 CD2_INGEST_LAMBDA_NAME = '<lambda name>'
 CD2_METADATA_TABLE_ENV_INDEX = 'environment index'
 CD2_DYNAMODB_METADATA_TABLE = '<dynamoDB CD2 metadata table>'

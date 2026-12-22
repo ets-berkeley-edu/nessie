@@ -30,9 +30,15 @@ from flask import current_app as app
 
 from nessie.externals import secrets_manager
 
+CD2_SECRET_ID = 'canvas-data-2'  # noqa: S105
+
 
 def get_cd2_secret():
-    return secrets_manager.get_secret(app.config['CD2_SECRET_NAME'])
+    return secrets_manager.get_secret(CD2_SECRET_ID)
+
+
+def get_cd2_secret_name():
+    return secrets_manager.get_secret_name(CD2_SECRET_ID)
 
 
 def get_cd2_access_token():
