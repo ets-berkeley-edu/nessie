@@ -25,6 +25,8 @@ ENHANCEMENTS, OR MODIFICATIONS.
 
 
 import json
+import os
+import re
 
 import boto3
 from botocore.exceptions import ClientError as BotoClientError
@@ -57,7 +59,45 @@ def get_client():
     return session.client('secretsmanager', region_name=app.config['LOCH_S3_REGION'])
 
 
-def get_secret(secret_name):
+DEPLOYMENT_ENVS = ('dev', 'qa', 'prod')
+
+
+def get_deployment_env():
+    """Infer 'dev', 'qa' or 'prod' from EB_ENVIRONMENT (e.g., 'nessie-highlands-qa'); default to 'dev' outside Elastic Beanstalk."""
+    eb_environment = os.environ.get('EB_ENVIRONMENT')
+    if not eb_environment:
+        return 'dev'
+    deployment_env = re.sub(r'^nessie-(highlands|lowlands)-', '', eb_environment)
+    if deployment_env not in DEPLOYMENT_ENVS:
+        raise ValueError(f'Cannot infer secrets environment from EB_ENVIRONMENT "{eb_environment}"; expected suffix in {DEPLOYMENT_ENVS}')
+    return deployment_env
+
+
+def get_secret_name(secret_id):
+    """Return the full Secrets Manager name, e.g., 'nessie/qa/canvas-data-2'."""
+    return f'nessie/{get_deployment_env()}/{secret_id}'
+
+
+def get_secret_override(secret_id):
+    """Return a locally configured stand-in for a secret, if any.
+
+    Overrides come from the SECRETS_OVERRIDES config dict ({secret_id: {...}}), typically set in a gitignored
+    {NESSIE_ENV}-local.py file. An override replaces the whole secret. Overrides are never honored in prod.
+    """
+    override = (app.config.get('SECRETS_OVERRIDES') or {}).get(secret_id)
+    if override is not None and get_deployment_env() == 'prod':
+        app.logger.error(f'Ignoring SECRETS_OVERRIDES entry for {secret_id} in prod')
+        return None
+    return override
+
+
+def get_secret(secret_id):
+    override = get_secret_override(secret_id)
+    if override is not None:
+        app.logger.info(f'Using local override for secret {secret_id}')
+        return override
+
+    secret_name = get_secret_name(secret_id)
     client = get_client()
     try:
         get_secret_value_response = client.get_secret_value(SecretId=secret_name)

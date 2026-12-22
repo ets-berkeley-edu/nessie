@@ -94,7 +94,7 @@ class QueryCanvasData2Snapshot(BackgroundJob):
             files = [{'table': table_object['table'],
                       's3_bucket': app.config['LOCH_S3_BUCKET'],
                       's3_path': s3_path,
-                      'cd2_secret_name': app.config['CD2_SECRET_NAME'],
+                      'cd2_secret_name': canvas_data_2.get_cd2_secret_name(),
                       'job_id': file_name.split('/')[0],
                       'file_name': file_name.split('/')[1],
                       'url': data['url']} for file_name, data in file_urls.json()['urls'].items()]
