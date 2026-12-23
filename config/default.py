@@ -79,7 +79,6 @@ AWS_S3_SESSION_DURATION = 3600
 SECRETS_OVERRIDES = {}
 
 ASC_ATHLETES_API_URL = 'https://secreturl.berkeley.edu/intensives.php'
-ASC_ATHLETES_API_KEY = 'secret'
 # We cut over on this day of the year, on or about August 1.
 ASC_ACAD_YR_CUTOVER = 214
 

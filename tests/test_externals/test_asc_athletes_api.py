@@ -23,18 +23,62 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
+import json
+
+import boto3
+import moto
+import pytest
+
 from nessie.externals import asc_athletes_api
+from tests.util import override_config
 
 
 class TestAscAthletesApi:
 
-    def test_fixture(self):
+    def test_fixture(self, app):  # noqa: ARG002
         raw_response = asc_athletes_api._get_asc_feed_response()
         assert raw_response.status_code == 200
         parsed_response = raw_response.json()
         assert parsed_response['1160.4']['SyncDate'] == '2018-01-31'
 
-    def test_get_asc_feed(self):
+    def test_get_asc_feed(self, app):  # noqa: ARG002
         rows = asc_athletes_api.get_asc_feed()
         assert len(rows) == 9
         assert rows[0]['SyncDate'] == '2018-01-31'
+
+
+class TestAscAthletesApiKey:
+    """The API key comes from Secrets Manager."""
+
+    def test_key_sent_as_ets_key_param(self, app, monkeypatch):
+        """Preserves the existing transport: ETSkey is passed as an auth param, which http.request keeps out of logs."""
+        sent = []
+        real_request = asc_athletes_api.http.request
+
+        def spy(url, headers, auth_params):
+            sent.append(auth_params)
+            return real_request(url, headers, auth_params=auth_params)
+
+        monkeypatch.setattr(asc_athletes_api.http, 'request', spy)
+        with override_config(app, 'SECRETS_OVERRIDES', {'asc-athletes-api': {'api_key': 'key-from-secret'}}):
+            assert asc_athletes_api._get_asc_feed_response().status_code == 200
+        assert sent == [{'ETSkey': 'key-from-secret'}]
+
+    def test_key_fetched_from_secrets_manager(self, app, monkeypatch):
+        """With no override, reads nessie/<env>/asc-athletes-api."""
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
+        with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws():
+            boto3.client('secretsmanager', region_name=app.config['LOCH_S3_REGION']).create_secret(
+                Name='nessie/qa/asc-athletes-api',
+                SecretString=json.dumps({'api_key': 'qa-key'}),
+            )
+            assert asc_athletes_api._get_api_key() == 'qa-key'
+
+    @pytest.mark.parametrize('secret', [None, {}, {'api_key': ''}])
+    def test_unusable_secret_raises(self, app, secret):
+        overrides = {} if secret is None else {'asc-athletes-api': secret}
+        with override_config(app, 'SECRETS_OVERRIDES', overrides), moto.mock_aws(), pytest.raises(RuntimeError, match='unavailable'):
+            asc_athletes_api._get_api_key()
+
+    def test_key_not_in_config(self, app):
+        assert 'ASC_ATHLETES_API_KEY' not in app.config

@@ -27,8 +27,11 @@ from datetime import datetime
 
 from flask import current_app as app
 
+from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
+
+ASC_ATHLETES_API_SECRET_ID = 'asc-athletes-api'  # noqa: S105
 
 
 def get_asc_feed():
@@ -58,6 +61,13 @@ def _get_asc_feed_response(mock=None):
             'Accept': 'application/json',
         }
         auth_params = {
-            'ETSkey': app.config['ASC_ATHLETES_API_KEY'],
+            'ETSkey': _get_api_key(),
         }
         return http.request(url, headers, auth_params=auth_params)
+
+
+def _get_api_key():
+    secret = secrets_manager.get_secret(ASC_ATHLETES_API_SECRET_ID)
+    if not secret or not secret.get('api_key'):
+        raise RuntimeError(f'ASC Athletes API key unavailable (secret id {ASC_ATHLETES_API_SECRET_ID}, key "api_key")')
+    return secret['api_key']
