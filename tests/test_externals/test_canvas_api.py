@@ -23,15 +23,22 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
+import json
+from contextlib import nullcontext
+
+import boto3
+import moto
+import pytest
+
 from nessie.externals import canvas_api
 from nessie.lib.mockingbird import MockResponse, register_mock
-from tests.util import capture_app_logs
+from tests.util import capture_app_logs, override_config
 
 
 class TestCanvasApi:
     """Canvas API client."""
 
-    def test_course_enrollments(self):
+    def test_course_enrollments(self, app):  # noqa: ARG002
         """Returns course enrollments."""
         feed = canvas_api.get_course_enrollments(7654321)
         assert feed
@@ -48,10 +55,57 @@ class TestCanvasApi:
             assert '404 Client Error' in caplog.text
             assert not response
 
-    def test_server_error(self, caplog):
+    def test_server_error(self, app, caplog):  # noqa: ARG002
         """Logs unexpected server errors."""
         canvas_error = MockResponse(500, {}, '{"message": "Internal server error."}')
         with register_mock(canvas_api.get_course_enrollments, canvas_error):
             response = canvas_api.get_course_enrollments(7654320)
             assert '500 Server Error' in caplog.text
             assert not response
+
+
+class TestCanvasTokens:
+    """Canvas HTTP tokens come from Secrets Manager."""
+
+    def test_token_chosen_at_random_from_secret(self, app):
+        with override_config(app, 'SECRETS_OVERRIDES', {'canvas-http': {'tokens': ['a', 'b']}}):
+            assert {canvas_api._get_token() for _ in range(100)} == {'a', 'b'}
+
+    def test_tokens_fetched_from_secrets_manager(self, app, monkeypatch):
+        """With no override, reads nessie/<env>/canvas-http."""
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
+        with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws():
+            boto3.client('secretsmanager', region_name=app.config['LOCH_S3_REGION']).create_secret(
+                Name='nessie/qa/canvas-http',
+                SecretString=json.dumps({'tokens': ['qa-token']}),
+            )
+            assert canvas_api._get_tokens() == ['qa-token']
+
+    @pytest.mark.parametrize('secret', [None, {}, {'tokens': []}, {'tokens': 'not-a-list'}])
+    def test_unusable_secret_raises(self, app, secret):
+        overrides = {} if secret is None else {'canvas-http': secret}
+        with override_config(app, 'SECRETS_OVERRIDES', overrides), moto.mock_aws(), pytest.raises(RuntimeError, match='unavailable'):
+            canvas_api._get_tokens()
+
+    def test_paged_request_fetches_secret_once(self, app, monkeypatch):  # noqa: ARG002
+        """One lookup per paged request, with a random token still chosen for each page."""
+        lookups = []
+        monkeypatch.setattr(canvas_api.secrets_manager, 'get_secret', lambda secret_id: lookups.append(secret_id) or {'tokens': ['a', 'b']})
+        pages = iter(['http://canvas/page2', 'http://canvas/page3', None])
+        monkeypatch.setattr(canvas_api.http, 'get_next_page', lambda _response: next(pages))
+        sent_tokens = []
+
+        class FakeResponse:
+            def json(self):
+                return [1]
+
+        def fake_request(_url, auth_headers):
+            sent_tokens.append(auth_headers['Authorization'].removeprefix('Bearer '))
+            return FakeResponse()
+
+        monkeypatch.setattr(canvas_api.http, 'request', fake_request)
+        results = canvas_api.paged_request('/api/v1/anything', lambda _url: nullcontext())
+        assert results == [1, 1, 1]
+        assert lookups == ['canvas-http']
+        assert set(sent_tokens) <= {'a', 'b'}
+        assert len(sent_tokens) == 3

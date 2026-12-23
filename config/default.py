@@ -79,7 +79,6 @@ AWS_S3_SESSION_DURATION = 3600
 SECRETS_OVERRIDES = {}
 
 ASC_ATHLETES_API_URL = 'https://secreturl.berkeley.edu/intensives.php'
-ASC_ATHLETES_API_KEY = 'secret'
 # We cut over on this day of the year, on or about August 1.
 ASC_ACAD_YR_CUTOVER = 214
 
@@ -116,13 +115,10 @@ CALENDLY_FETCH_DAYS_BEHIND = 3
 CALENDLY_ORGANIZATION_UUID = 'some organization UUID'
 CALENDLY_RETRY_IF_API_ERROR = False
 
-CANVAS_DATA_API_KEY = 'some key'
-CANVAS_DATA_API_SECRET = 'some secret'  # noqa: S105
 CANVAS_DATA_HOST = 'foo.instructure.com'
 
 CANVAS_BERKELEY_ACCOUNT_ID = 1
 CANVAS_HTTP_URL = 'https://wottsamatta.instructure.com'
-CANVAS_HTTP_TOKENS = ['yet another secret', 'in a list of secrets']
 
 CD2_INGEST_LAMBDA_NAME = '<lambda name>'
 CD2_METADATA_TABLE_ENV_INDEX = 'environment index'
@@ -183,7 +179,6 @@ JOB_BI_REFRESH_BOA_ADVISING = {}
 
 LDAP_HOST = 'ldap-test.berkeley.edu'
 LDAP_BIND = 'mybind'
-LDAP_PASSWORD = 'secret'  # noqa: S105
 
 PIAZZA_API_URL = 'https://piazza.com/logic/api'
 PIAZZA_API_SID = 'piazza_api_id'
