@@ -50,6 +50,16 @@ mkdir /Volumes/XYZ/nessie_config
 export NESSIE_LOCAL_CONFIGS=/Volumes/XYZ/nessie_config
 ```
 
+### Secrets
+
+Credentials live in AWS Secrets Manager under `nessie/<env>/<secret-id>` (e.g., `nessie/dev/canvas-data-2`); do not copy
+real credentials into local config files. Nessie fetches them by assuming the role in `AWS_APP_ROLE_ARN` (a role ARN is
+not a secret, so it may go in your local config), using the AWS credentials in your shell. `<env>` is `dev` unless you set
+`NESSIE_SECRETS_ENV` to `qa` or `prod`; on Elastic Beanstalk it is inferred from the `EB_ENVIRONMENT` suffix.
+
+To point a secret at a local mock server or other fake value, set `SECRETS_OVERRIDES` (secret id -> dict) in your local
+config. An override replaces the whole secret and is ignored in prod.
+
 ## Fire it up!
 
 1. Open up a terminal and start the Python app:

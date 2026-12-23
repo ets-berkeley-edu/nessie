@@ -63,13 +63,19 @@ DEPLOYMENT_ENVS = ('dev', 'qa', 'prod')
 
 
 def get_deployment_env():
-    """Infer 'dev', 'qa' or 'prod' from EB_ENVIRONMENT (e.g., 'nessie-highlands-qa'); default to 'dev' outside Elastic Beanstalk."""
-    eb_environment = os.environ.get('EB_ENVIRONMENT')
-    if not eb_environment:
+    """Return 'dev', 'qa' or 'prod'.
+
+    Precedence: NESSIE_SECRETS_ENV; else the suffix of EB_ENVIRONMENT (e.g., 'nessie-highlands-qa'); else 'dev'.
+    """
+    if os.environ.get('NESSIE_SECRETS_ENV'):
+        source, deployment_env = 'NESSIE_SECRETS_ENV', os.environ['NESSIE_SECRETS_ENV']
+    elif os.environ.get('EB_ENVIRONMENT'):
+        source = 'EB_ENVIRONMENT'
+        deployment_env = re.sub(r'^nessie-(highlands|lowlands)-', '', os.environ['EB_ENVIRONMENT'])
+    else:
         return 'dev'
-    deployment_env = re.sub(r'^nessie-(highlands|lowlands)-', '', eb_environment)
     if deployment_env not in DEPLOYMENT_ENVS:
-        raise ValueError(f'Cannot infer secrets environment from EB_ENVIRONMENT "{eb_environment}"; expected suffix in {DEPLOYMENT_ENVS}')
+        raise ValueError(f'Cannot infer secrets environment from {source}; expected value or suffix in {DEPLOYMENT_ENVS}')
     return deployment_env
 
 
@@ -81,8 +87,9 @@ def get_secret_name(secret_id):
 def get_secret_override(secret_id):
     """Return a locally configured stand-in for a secret, if any.
 
-    Overrides come from the SECRETS_OVERRIDES config dict ({secret_id: {...}}), typically set in a gitignored
-    {NESSIE_ENV}-local.py file. An override replaces the whole secret. Overrides are never honored in prod.
+    Overrides come from the SECRETS_OVERRIDES config dict ({secret_id: {...}}), for fake or non-sensitive values such as
+    a local mock server URL. Real secrets belong in Secrets Manager, not in local files. An override replaces the whole
+    secret and is never honored in prod.
     """
     override = (app.config.get('SECRETS_OVERRIDES') or {}).get(secret_id)
     if override is not None and get_deployment_env() == 'prod':
