@@ -30,10 +30,8 @@ import os
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
 # bConnected On-Premise (bCOP) SMTP server
-BCOP_SMTP_PASSWORD = None
 BCOP_SMTP_PORT = 587
 BCOP_SMTP_SERVER = 'bcop.berkeley.edu'
-BCOP_SMTP_USERNAME = None
 
 BLUE_SFTP_HOST = 'hostname'
 BLUE_SFTP_PORT = 22
