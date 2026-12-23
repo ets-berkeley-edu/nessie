@@ -23,15 +23,24 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
+import base64
+import hashlib
+import hmac
+import json
+
+import boto3
+import moto
+import pytest
+
 from nessie.externals import canvas_data
 from nessie.lib.mockingbird import MockResponse, register_mock
-from tests.util import capture_app_logs
+from tests.util import capture_app_logs, override_config
 
 
 class TestCanvasData:
     """Canvas Data API client."""
 
-    def test_get_snapshots(self):
+    def test_get_snapshots(self, app):  # noqa: ARG002
         """Returns fixture data."""
         response = canvas_data.get_snapshots()
         assert response['incomplete'] is False
@@ -50,3 +59,38 @@ class TestCanvasData:
                 response = canvas_data.get_snapshots()
                 assert '429 Client Error: Too Many Requests' in caplog.text
                 assert not response
+
+
+class TestCanvasDataCredentials:
+    """Canvas Data API credentials come from Secrets Manager."""
+
+    def test_request_signed_with_secret(self, app, monkeypatch):
+        """Sends the secret's key and an HMAC computed with the secret's api_secret."""
+        sent = {}
+        monkeypatch.setattr(canvas_data.http, 'request', lambda url, headers: sent.update(url=url, headers=headers))
+        with override_config(app, 'SECRETS_OVERRIDES', {'canvas-data-api': {'api_key': 'key-1', 'api_secret': 'shh'}}):
+            canvas_data.request('https://example.com/api/schema/latest?a=b')
+        timestamp = sent['headers']['Date']
+        message = '\n'.join(['GET', 'example.com', '', '', '/api/schema/latest', 'a=b', timestamp, 'shh'])
+        digest = hmac.new(b'shh', message.encode(), hashlib.sha256).digest()
+        assert sent['headers']['Authorization'] == f'HMACAuth key-1:{base64.b64encode(digest).decode()}'
+
+    def test_credentials_fetched_from_secrets_manager(self, app, monkeypatch):
+        """With no override, reads nessie/<env>/canvas-data-api."""
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
+        with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws():
+            boto3.client('secretsmanager', region_name=app.config['LOCH_S3_REGION']).create_secret(
+                Name='nessie/qa/canvas-data-api',
+                SecretString=json.dumps({'api_key': 'qa-key', 'api_secret': 'qa-secret'}),
+            )
+            assert canvas_data.get_api_credentials() == ('qa-key', 'qa-secret')
+
+    @pytest.mark.parametrize('secret', [None, {}, {'api_key': 'only-key'}, {'api_secret': 'only-secret'}])
+    def test_unusable_secret_raises(self, app, secret):
+        overrides = {} if secret is None else {'canvas-data-api': secret}
+        with override_config(app, 'SECRETS_OVERRIDES', overrides), moto.mock_aws(), pytest.raises(RuntimeError, match='unavailable'):
+            canvas_data.get_api_credentials()
+
+    def test_credentials_not_in_config(self, app):
+        assert 'CANVAS_DATA_API_KEY' not in app.config
+        assert 'CANVAS_DATA_API_SECRET' not in app.config

@@ -31,10 +31,13 @@ from urllib.parse import urlparse, urlunparse
 
 from flask import current_app as app
 
+from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
 
 """Client code to connect to the Canvas Data API."""
+
+CANVAS_DATA_API_SECRET_ID = 'canvas-data-api'  # noqa: S105
 
 
 @fixture('canvas_data_file_sync')
@@ -55,10 +58,18 @@ def get_canvas_data_schema(mock=None):
             return response.json()
 
 
+def get_api_credentials():
+    secret = secrets_manager.get_secret(CANVAS_DATA_API_SECRET_ID)
+    if not secret or not secret.get('api_key') or not secret.get('api_secret'):
+        raise RuntimeError(f'Canvas Data API credentials unavailable (secret id {CANVAS_DATA_API_SECRET_ID}, keys "api_key" and "api_secret")')
+    return secret['api_key'], secret['api_secret']
+
+
 def request(url):
+    api_key, api_secret = get_api_credentials()
     timestamp = datetime.utcnow().isoformat()[:-3] + 'Z'
-    signature = generate_hmac_signature(url, timestamp)
-    authorization = 'HMACAuth ' + app.config['CANVAS_DATA_API_KEY'] + ':' + signature
+    signature = generate_hmac_signature(url, timestamp, api_secret)
+    authorization = 'HMACAuth ' + api_key + ':' + signature
     headers = {
         'Authorization': authorization,
         'Date': timestamp,
@@ -70,9 +81,8 @@ def build_url(path):
     return urlunparse(['https', app.config['CANVAS_DATA_HOST'], f'/api/{path}', '', '', ''])
 
 
-def generate_hmac_signature(url, timestamp, method='GET', content_type='', content_md5=''):
+def generate_hmac_signature(url, timestamp, secret, method='GET', content_type='', content_md5=''):
     parsed = urlparse(url)
-    secret = app.config['CANVAS_DATA_API_SECRET']
     message = '\n'.join([
         method,
         parsed.netloc,
