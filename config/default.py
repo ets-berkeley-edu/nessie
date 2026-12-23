@@ -122,7 +122,6 @@ CANVAS_DATA_HOST = 'foo.instructure.com'
 
 CANVAS_BERKELEY_ACCOUNT_ID = 1
 CANVAS_HTTP_URL = 'https://wottsamatta.instructure.com'
-CANVAS_HTTP_TOKENS = ['yet another secret', 'in a list of secrets']
 
 CD2_INGEST_LAMBDA_NAME = '<lambda name>'
 CD2_METADATA_TABLE_ENV_INDEX = 'environment index'

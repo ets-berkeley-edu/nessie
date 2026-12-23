@@ -32,10 +32,13 @@ from time import sleep
 from canvasapi import Canvas
 from flask import current_app as app
 
+from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
 
 """Client code to connect to the Canvas API."""
+
+CANVAS_HTTP_SECRET_ID = 'canvas-http'  # noqa: S105
 
 
 @fixture('canvas_course_enrollments_{course_id}')
@@ -120,8 +123,8 @@ def build_url(path, query=None):
     return http.build_url(working_url, query)
 
 
-def authorized_request(url):
-    auth_headers = {'Authorization': f'Bearer {_get_token()}'}
+def authorized_request(url, tokens=None):
+    auth_headers = {'Authorization': f'Bearer {_get_token(tokens)}'}
     return http.request(url, auth_headers)
 
 
@@ -142,9 +145,11 @@ def paged_request(path, mock, query=None):
         query,
     )
     results = []
+    # Fetch the token list once; a token is still chosen at random for each page request.
+    tokens = _get_tokens()
     while url:
         with mock(url):
-            response = authorized_request(url)
+            response = authorized_request(url, tokens)
             if not response:
                 return None
             results.extend(response.json())
@@ -159,5 +164,13 @@ def _get_canvas_client():
     )
 
 
-def _get_token():
-    return random.choice(app.config['CANVAS_HTTP_TOKENS'])
+def _get_tokens():
+    secret = secrets_manager.get_secret(CANVAS_HTTP_SECRET_ID)
+    tokens = secret and secret.get('tokens')
+    if not isinstance(tokens, list) or not tokens:
+        raise RuntimeError(f'Canvas HTTP tokens unavailable (secret id {CANVAS_HTTP_SECRET_ID}, key "tokens" must be a non-empty list)')
+    return tokens
+
+
+def _get_token(tokens=None):
+    return random.choice(tokens or _get_tokens())

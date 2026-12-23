@@ -31,6 +31,7 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
+    'canvas-http': {'tokens': ['test-token-1', 'test-token-2']},
     'cal1card-photo-api': {'username': 'test-user', 'password': 'test-password'},
 }
 
