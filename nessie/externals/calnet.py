@@ -24,11 +24,11 @@ ENHANCEMENTS, OR MODIFICATIONS.
 """
 
 
-import os
 import ssl
 
 import ldap3
 
+from nessie.externals import secrets_manager
 from nessie.lib import mockingbird
 
 SCHEMA_DICT = {
@@ -48,6 +48,15 @@ SCHEMA_DICT = {
 
 BATCH_QUERY_MAXIMUM = 500
 
+LDAP_SECRET_ID = 'ldap'  # noqa: S105
+
+
+def get_ldap_password():
+    secret = secrets_manager.get_secret(LDAP_SECRET_ID)
+    if not secret:
+        raise RuntimeError(f'LDAP credentials unavailable (secret id {LDAP_SECRET_ID})')
+    return secret['password']
+
 
 def client(app):
     if mockingbird._environment_supports_mocks():
@@ -62,7 +71,7 @@ class Client:
         self.app = app
         self.host = app.config['LDAP_HOST']
         self.bind = app.config['LDAP_BIND']
-        self.password = app.config['LDAP_PASSWORD']
+        self.password = get_ldap_password()
         tls = ldap3.Tls(validate=ssl.CERT_REQUIRED)
         server = ldap3.Server(self.host, port=636, use_ssl=True, get_info=ldap3.ALL, tls=tls)
         self.server = server
@@ -131,7 +140,7 @@ class MockClient(Client):
         self.app = app
         self.host = app.config['LDAP_HOST']
         self.bind = app.config['LDAP_BIND']
-        self.password = app.config['LDAP_PASSWORD']
+        self.password = get_ldap_password()
         server = ldap3.Server.from_definition(self.host, _fixture_path('server_info'), _fixture_path('server_schema'))
         self.server = server
 
@@ -179,17 +188,6 @@ def _attributes_to_dict(entry):
                     attr_value = None
             out[SCHEMA_DICT[attr]] = attr_value
     return out
-
-
-def _create_fixtures(app, sample_csids):
-    fixture_output = os.environ.get('FIXTURE_OUTPUT_PATH') or mockingbird._get_fixtures_path()
-    cl = Client(app)
-    cl.server.info.to_file(f'{fixture_output}/calnet_server_info.json')
-    cl.server.schema.to_file(f'{fixture_output}/calnet_server_schema.json')
-    conn = cl.connect()
-    conn.search('ou=people,dc=berkeley,dc=edu', cl._csids_filter(sample_csids), attributes=ldap3.ALL_ATTRIBUTES)
-    conn.response_to_file(f'{fixture_output}/calnet_search_entries.json', raw=True)
-    conn.unbind()
 
 
 def _fixture_path(pattern):

@@ -183,7 +183,6 @@ JOB_BI_REFRESH_BOA_ADVISING = {}
 
 LDAP_HOST = 'ldap-test.berkeley.edu'
 LDAP_BIND = 'mybind'
-LDAP_PASSWORD = 'secret'  # noqa: S105
 
 PIAZZA_API_URL = 'https://piazza.com/logic/api'
 PIAZZA_API_SID = 'piazza_api_id'
