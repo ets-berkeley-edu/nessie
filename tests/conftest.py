@@ -27,13 +27,13 @@ import os
 
 import pytest
 
-import nessie.factory
-
-# Test environment defaults to 'test' unless 'testext' is explicitly specified.
+# Test environment defaults to 'test' unless 'testext' is explicitly specified. This must happen before nessie.factory
+# is imported: @fixture and @mocking register mock responses at import time, and only if NESSIE_ENV already supports mocks.
 
 if os.environ.get('NESSIE_ENV') != 'testext':
     os.environ['NESSIE_ENV'] = 'test'
 
+import nessie.factory
 
 # Because app and db fixtures are only created once per pytest run, individual tests
 # are not able to modify application configuration values before the app is created.
