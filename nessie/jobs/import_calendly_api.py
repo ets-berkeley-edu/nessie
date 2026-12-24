@@ -61,13 +61,16 @@ class ImportCalendlyApi(BackgroundJob):
     def _put_calendly_events_to_s3(min_event_start, max_event_start):
         app.logger.info(f'Fetching Calendly events between {min_event_start} and {max_event_start}')
         # 'min_event_start' and 'max_event_start' refer to the start-time of Calendly events.
+        # Fetch the token once per run rather than once per request.
+        auth_token = calendly_api.get_auth_token()
         events = calendly_api.get_scheduled_events(
             min_start_time=min_event_start,
             max_start_time=max_event_start,
+            auth_token=auth_token,
         )
         number_of_events_with_sid = 0
         if len(events):
-            serialized_data, number_of_events_with_sid = _serialize_calendly_events(events)
+            serialized_data, number_of_events_with_sid = _serialize_calendly_events(events, auth_token)
             if serialized_data:
                 s3_directory = f"{min_event_start.strftime('%Y-%m-%d')}_to_{max_event_start.strftime('%Y-%m-%d')}"
                 s3.upload_data(
@@ -83,7 +86,7 @@ class ImportCalendlyApi(BackgroundJob):
         return number_of_events_with_sid
 
 
-def _serialize_calendly_events(events):
+def _serialize_calendly_events(events, auth_token):
     number_of_events_with_sid = 0
     serialized_data = ''
     imported_at = utc_now().strftime(CALENDLY_API_DATE_FORMAT)
@@ -102,7 +105,7 @@ def _serialize_calendly_events(events):
             event['host_uri'] = event_membership['user']
         # Extract student info
         has_student_email_address = False
-        for event_invitee in calendly_api.get_event_invitees(uuid):
+        for event_invitee in calendly_api.get_event_invitees(uuid, auth_token=auth_token):
             student = {
                 **{k: event_invitee[k] for k in ['email', 'name', 'status'] if k in event_invitee},
                 'questions_and_answers': None,

@@ -30,10 +30,8 @@ import os
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
 # bConnected On-Premise (bCOP) SMTP server
-BCOP_SMTP_PASSWORD = None
 BCOP_SMTP_PORT = 587
 BCOP_SMTP_SERVER = 'bcop.berkeley.edu'
-BCOP_SMTP_USERNAME = None
 
 BLUE_SFTP_HOST = 'hostname'
 BLUE_SFTP_PORT = 22
@@ -108,11 +106,9 @@ CAL1CARD_PHOTO_API_URL = 'https://secreturl.berkeley.edu/photos'
 CAL1CARD_PHOTO_API_THROTTLE = 0.5
 CAL1CARD_PHOTO_API_TIMEOUT = 15
 
-CALENDLY_AUTH_TOKEN = 'some token'  # noqa: S105
 CALENDLY_BASE_API_URL = 'https://api.calendly.com'
 CALENDLY_FETCH_DAYS_AHEAD = 30
 CALENDLY_FETCH_DAYS_BEHIND = 3
-CALENDLY_ORGANIZATION_UUID = 'some organization UUID'
 CALENDLY_RETRY_IF_API_ERROR = False
 
 CANVAS_DATA_HOST = 'foo.instructure.com'
@@ -340,8 +336,6 @@ WORKER_HOST = 'hard-working-nessie.berkeley.edu'
 WORKER_QUEUE_ENABLED = True
 WORKER_THREADS = 5
 
-YCBM_API_PASSWORD = 'some password'  # noqa: S105
-YCBM_API_USERNAME = 'some username'
-YCBM_BASE_URL = 'https://api.youcanbook.me/v1/some_account_id'
+YCBM_BASE_URL = 'https://api.youcanbook.me/v1/'
 YCBM_FETCH_DAYS_AHEAD = 7
 YCBM_FETCH_DAYS_BEHIND = 3

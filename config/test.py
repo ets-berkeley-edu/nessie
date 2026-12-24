@@ -31,6 +31,8 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
+    'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
+    'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
     'asc-athletes-api': {'api_key': 'test-key'},
     'canvas-data-api': {'api_key': 'test-key', 'api_secret': 'test-secret'},
     'canvas-http': {'tokens': ['test-token-1', 'test-token-2']},

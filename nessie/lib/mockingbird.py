@@ -60,7 +60,7 @@ class MockResponse:
         self.headers = headers
         self.body = body
 
-    def __call__(self, *args):  # noqa: ARG002
+    def __call__(self, *args, **kwargs):  # noqa: ARG002
         return self.status, self.headers, self.body
 
 
@@ -267,7 +267,7 @@ def register_mock(request_function, response):
     A MockResponse object may be supplied, or, if dynamic behavior is required, a function that returns a MockResponse.
     """
     if isinstance(response, MockResponse):
-        response_function = lambda *args: response  # noqa: ARG005
+        response_function = lambda *args, **kwargs: response  # noqa: ARG005
     else:
         response_function = response
 
