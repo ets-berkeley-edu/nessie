@@ -180,12 +180,6 @@ JOB_BI_REFRESH_BOA_ADVISING = {}
 LDAP_HOST = 'ldap-test.berkeley.edu'
 LDAP_BIND = 'mybind'
 
-PIAZZA_API_URL = 'https://piazza.com/logic/api'
-PIAZZA_API_SID = 'piazza_api_id'
-PIAZZA_API_USERNAME = 'piazza_api_username@berkeley.edu'
-PIAZZA_API_PASSWORD = 'piazza_api_password'  # noqa: S105
-PIAZZA_API_SESSIONID = 'a_random_string'
-
 # Loch EDX configs
 LOCH_EDX_NESSIE_ENV = 'deployment env'
 LOCH_EDX_S3_BUCKET = 'edx-bucket-name'
@@ -234,8 +228,6 @@ LOCH_S3_SIS_API_DATA_PATH = 'sis-api-data'
 LOCH_S3_YCBM_DATA_PATH = 'ycbm-data'
 
 LOCH_CANVAS_DATA_REQUESTS_CUTOFF_DATE = '20180101'
-
-LOCH_S3_PIAZZA_DATA_PATH = 'piazza-data'
 
 LOGGING_FORMAT = '[%(asctime)s] - %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'
 LOGGING_LOCATION = 'nessie.log'

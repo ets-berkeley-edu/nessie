@@ -23,8 +23,6 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
-import calendar
-import datetime
 import json
 import re
 
@@ -64,7 +62,6 @@ from nessie.jobs.generate_merged_student_feeds import GenerateMergedStudentFeeds
 from nessie.jobs.import_asc_athletes import ImportAscAthletes
 from nessie.jobs.import_calendly_api import ImportCalendlyApi
 from nessie.jobs.import_canvas_enrollments_api import ImportCanvasEnrollmentsApi
-from nessie.jobs.import_piazza_api_data import ImportPiazzaApiData
 from nessie.jobs.import_student_photos import ImportStudentPhotos
 from nessie.jobs.import_ycbm_api import ImportYcbmApi
 from nessie.jobs.index_advising_notes import IndexAdvisingNotes
@@ -84,7 +81,6 @@ from nessie.jobs.retrieve_canvas_data_2_snapshots import RetrieveCanvasData2Snap
 from nessie.jobs.sync_canvas_requests_snapshots import SyncCanvasRequestsSnapshots
 from nessie.jobs.sync_canvas_snapshots import SyncCanvasSnapshots
 from nessie.jobs.sync_file_to_s3 import SyncFileToS3
-from nessie.jobs.transform_piazza_api_data import TransformPiazzaApiData
 from nessie.jobs.trigger_cd2_query_jobs import TriggerCD2QueryJobs
 from nessie.jobs.update_academic_participation_data import UpdateAcademicParticipationData
 from nessie.jobs.verify_sis_advising_note_attachments import VerifySisAdvisingNoteAttachments
@@ -309,24 +305,6 @@ def import_canvas_enrollments_api():
     return respond_with_status(job_started)
 
 
-@app.route('/api/job/import_piazza_api_data', methods=['POST'])
-@app.route('/api/job/import_piazza_api_data/<archive>', methods=['POST'])
-@auth_required
-def import_piazza_api_data(archive='latest'):
-    today = datetime.date.today()
-    todays_day = today.day
-    last_day = calendar.monthrange(today.year, today.month)[1]
-    first_of_the_month = today.replace(day=1)
-    last_month = first_of_the_month - datetime.timedelta(days=1)
-    # if today is the first day of the month, fetch the last month's monthly as latest instead of daily
-    if (archive == 'monthly') or (archive == 'latest' and todays_day == last_day):
-        archive = last_month.strftime('monthly_%Y-%m-01')
-    if (archive != 'latest') and not (re.match('(daily|monthly|full)', archive) and re.match(r'(\w+)_(\d{4}\-\d{2}\-\d{2})', archive)):
-        raise BadRequestError(f"Incorrect archive parameter '{archive}', should be 'latest' or like 'daily_2020-09-12'.")
-    job_started = ImportPiazzaApiData(archive=archive).run_async()
-    return respond_with_status(job_started)
-
-
 @app.route('/api/job/import_ycbm_api', methods=['POST'])
 @auth_required
 def import_ycbm_api():
@@ -345,16 +323,6 @@ def index_enrollments(term_id):
 @auth_required
 def index_advising_notes():
     job_started = IndexAdvisingNotes().run_async()
-    return respond_with_status(job_started)
-
-
-@app.route('/api/job/transform_piazza_api_data', methods=['POST'])
-@app.route('/api/job/transform_piazza_api_data/<archive>', methods=['POST'])
-@auth_required
-def transform_piazza_api_data(archive='latest'):
-    if (archive != 'latest') and not (re.match('(daily|monthly|full)', archive) and re.match(r'(\w+)\_(\d{4}\-\d{2}\-\d{2})', archive)):
-        raise BadRequestError(f"Incorrect archive parameter '{archive}', should be 'latest' or like 'daily_2020-09-12'.")
-    job_started = TransformPiazzaApiData(archive=archive).run_async()
     return respond_with_status(job_started)
 
 
