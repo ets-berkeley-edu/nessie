@@ -26,16 +26,11 @@ ENHANCEMENTS, OR MODIFICATIONS.
 
 AWS_APP_ROLE_ARN = '<app_role_arn>'
 
-# Redshift connection parameters.
+# Redshift connection settings (database, host, port, user, password) come from the 'redshift' secret in Secrets Manager.
 
 RDS_APP_BOA_USER = 'boa_rds_username'
 REDSHIFT_APP_BOA_USER = 'boa_redshift_username'
 
-REDSHIFT_DATABASE = 'database'
-REDSHIFT_HOST = 'redshift cluster'
-REDSHIFT_PASSWORD = 'password'  # noqa: S105
-REDSHIFT_PORT = 1234
-REDSHIFT_USER = 'username'
 
 # Schema names. Since Redshift instances are shared between environments, choose something that can
 # be repeatedly created and torn down without conflicts.

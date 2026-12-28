@@ -33,6 +33,7 @@ from dateutil.rrule import DAILY, rrule
 from flask import current_app as app
 
 from nessie.externals.s3 import get_subfolders_with_prefix
+from nessie.lib import redshift_secret
 from nessie.lib.berkeley import current_term_id, earliest_term_id
 
 """Generic utilities."""
@@ -258,7 +259,7 @@ def resolve_sql_template_string(template_string, **kwargs):
         'rds_app_ripley_user': app.config['RDS_APP_RIPLEY_USER'],
         'rds_dblink_role_damien': app.config['RDS_DBLINK_ROLE_DAMIEN'],
         'rds_dblink_role_diablo': app.config['RDS_DBLINK_ROLE_DIABLO'],
-        'rds_dblink_to_redshift': app.config['REDSHIFT_DATABASE'] + '_redshift',
+        'rds_dblink_to_redshift': redshift_secret.get_dblink_name(),
         'rds_schema_advising_appointments': app.config['RDS_SCHEMA_ADVISING_APPOINTMENTS'],
         'rds_schema_advising_notes': app.config['RDS_SCHEMA_ADVISING_NOTES'],
         'rds_schema_advisor': app.config['RDS_SCHEMA_ADVISOR'],

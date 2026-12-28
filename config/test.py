@@ -31,6 +31,7 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
+    'redshift': {'database': 'nessie_redshift_test', 'host': 'localhost', 'port': 5432, 'user': 'nessie', 'password': 'nessie'},
     'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
     'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
     'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
@@ -61,11 +62,6 @@ RDS_SCHEMA_SIS_INTERNAL = 'sis_internal_test'
 RDS_SCHEMA_STUDENT = 'student_test'
 RDS_SCHEMA_TERMS = 'terms_test'
 
-REDSHIFT_DATABASE = 'nessie_redshift_test'
-REDSHIFT_HOST = 'localhost'
-REDSHIFT_PASSWORD = 'nessie'  # noqa: S105
-REDSHIFT_PORT = 5432
-REDSHIFT_USER = 'nessie'
 
 # Set all these users to 'nessie' to avoid creating a bunch of new roles for tests.
 RDS_APP_BOA_USER = 'nessie'

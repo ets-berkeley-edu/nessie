@@ -168,3 +168,19 @@ class TestSecretCache:
         with override_config(app, 'SECRETS_OVERRIDES', {'canvas-data-2': {'ENV': 'override'}}):
             assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60) == {'ENV': 'override'}
         assert not counted
+
+    def test_clear_single_secret(self, app, counted):
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)
+            secrets_manager.clear_cache('canvas-data-2')
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)
+        assert len(counted) == 2
+
+    def test_cache_forever(self, app, counted, monkeypatch):
+        now = [1000.0]
+        monkeypatch.setattr(secrets_manager.time, 'monotonic', lambda: now[0])
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=secrets_manager.CACHE_FOREVER)
+            now[0] += 10 ** 9
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=secrets_manager.CACHE_FOREVER)
+        assert len(counted) == 1

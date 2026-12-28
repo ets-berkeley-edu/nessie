@@ -33,7 +33,8 @@ import psycopg2.extras
 import psycopg2.sql
 from flask import current_app as app
 
-from nessie.externals import s3
+from nessie.externals import s3, secrets_manager
+from nessie.lib import redshift_secret
 from nessie.lib.db import get_psycopg_cursor, get_psycopg_cursor_streaming
 from nessie.lib.util import get_s3_sis_daily_path
 
@@ -225,10 +226,17 @@ def transaction():
 @contextmanager
 def _get_cursor(autocommit=True, operation='write'):
     try:
+        connection_args = _connection_args()
+    except RuntimeError as e:
+        # As with any other failure to connect, report it and hand callers no cursor.
+        app.logger.exception(e)
+        yield None
+        return
+    try:
         with get_psycopg_cursor(
             operation=operation,
             autocommit=autocommit,
-            **_connection_args(),
+            **connection_args,
         ) as cursor:
             yield cursor
     except psycopg2.Error as e:
@@ -238,7 +246,12 @@ def _get_cursor(autocommit=True, operation='write'):
 
 def _get_streaming_cursor():
     try:
-        cursor = get_psycopg_cursor_streaming(**_connection_args())
+        connection_args = _connection_args()
+    except RuntimeError as e:
+        app.logger.exception(e)
+        return None
+    try:
+        cursor = get_psycopg_cursor_streaming(**connection_args)
         cursor.itersize = CURSOR_ITERSIZE
         return cursor
     except psycopg2.Error as e:
@@ -247,6 +260,9 @@ def _get_streaming_cursor():
 
 
 def _handle_psycopg2_error(e):
+    if 'password authentication failed' in str(e):
+        # The cached password may have been rotated; fetch it afresh on the next connection.
+        secrets_manager.clear_cache(redshift_secret.REDSHIFT_SECRET_ID)
     error_str = str(e)
     if e.pgcode:
         error_str += f'{e.pgcode}: {e.pgerror}\n'
@@ -254,13 +270,7 @@ def _handle_psycopg2_error(e):
 
 
 def _connection_args():
-    return {
-        'dbname': app.config.get('REDSHIFT_DATABASE'),
-        'host': app.config.get('REDSHIFT_HOST'),
-        'port': app.config.get('REDSHIFT_PORT'),
-        'user': app.config.get('REDSHIFT_USER'),
-        'password': app.config.get('REDSHIFT_PASSWORD'),
-    }
+    return redshift_secret.get_connection_settings()
 
 
 def _execute(sql, operation, cursor, **kwargs):

@@ -248,11 +248,6 @@ RDS_SCHEMA_SIS_INTERNAL = 'sis_data'
 RDS_SCHEMA_STUDENT = 'student'
 RDS_SCHEMA_TERMS = 'terms'
 
-REDSHIFT_DATABASE = 'database'
-REDSHIFT_HOST = 'redshift cluster'
-REDSHIFT_PASSWORD = 'password'  # noqa: S105
-REDSHIFT_PORT = 1234
-REDSHIFT_USER = 'username'
 
 REDSHIFT_IAM_ROLE = 'iam role'
 

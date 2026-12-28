@@ -33,6 +33,7 @@ from flask import current_app as app
 
 from nessie.externals import rds, redshift, s3
 from nessie.jobs.background_job import BackgroundJob, BackgroundJobError
+from nessie.lib import redshift_secret
 from nessie.lib.util import encoded_tsv_row, get_s3_asc_daily_path, resolve_sql_template_string
 
 """Logic for ASC profile generation job."""
@@ -41,7 +42,6 @@ from nessie.lib.util import encoded_tsv_row, get_s3_asc_daily_path, resolve_sql_
 asc_schema = app.config['REDSHIFT_SCHEMA_ASC']
 asc_schema_identifier = psycopg2.sql.Identifier(asc_schema)
 rds_schema = app.config['RDS_SCHEMA_ASC']
-rds_dblink_to_redshift = app.config['REDSHIFT_DATABASE'] + '_redshift'
 
 
 class GenerateAscProfiles(BackgroundJob):
@@ -122,6 +122,7 @@ class GenerateAscProfiles(BackgroundJob):
         return 'ASC profile generation complete.'
 
     def refresh_rds_indexes(self, asc_rows, transaction):
+        rds_dblink_to_redshift = redshift_secret.get_dblink_name()
         if len(asc_rows):
             if not transaction.execute(f'TRUNCATE {rds_schema}.students'):
                 return False
