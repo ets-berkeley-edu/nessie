@@ -32,7 +32,6 @@ from nessie import db
 from nessie.configs import load_configs
 from nessie.jobs.queue import initialize_job_queue
 from nessie.jobs.scheduling import initialize_job_schedules
-from nessie.lib import rds_secret
 from nessie.logger import initialize_logger
 from nessie.routes import register_routes
 
@@ -44,9 +43,6 @@ def create_app():
     load_configs(app)
     initialize_logger(app)
     configure_scheduler_mode(app)
-    with app.app_context():
-        # Flask-SQLAlchemy reads the database URI from config when initialized. Failure here (e.g., no secret) stops startup.
-        app.config['SQLALCHEMY_DATABASE_URI'] = rds_secret.get_database_uri()
     db.init_app(app)
 
     tempfile.tempdir = app.config['TEMPFILE_DIR']

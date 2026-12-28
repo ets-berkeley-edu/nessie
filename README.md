@@ -60,10 +60,6 @@ not a secret, so it may go in your local config), using the AWS credentials in y
 To point a secret at a local mock server or other fake value, set `SECRETS_OVERRIDES` (secret id -> dict) in your local
 config. An override replaces the whole secret and is ignored in prod.
 
-The app's own RDS connection is built from the `rds` secret (`username`, `password`, `host`, `port`, `database`). In the
-`development` environment `config/development.py` overrides it to point at the local `nessie` database. A `SECRETS_OVERRIDES` in
-your local config replaces that whole dict, so include the `rds` entry there as well.
-
 ## Fire it up!
 
 1. Open up a terminal and start the Python app:

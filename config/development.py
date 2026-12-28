@@ -27,12 +27,6 @@ ENHANCEMENTS, OR MODIFICATIONS.
 # Development environment.
 DEBUG = True
 
-# Use the local development database by default. These are fake, local-only credentials; real ones live in Secrets Manager.
-# Note that a SECRETS_OVERRIDES in a local config file replaces this dict, so include the 'rds' entry there too.
-SECRETS_OVERRIDES = {
-    'rds': {'username': 'nessie', 'password': 'nessie', 'host': 'localhost', 'port': 5432, 'database': 'nessie'},
-}
-
 INDEX_HTML = 'index.html'
 
 VUE_LOCALHOST_BASE_URL = 'http://localhost:8080'
