@@ -303,6 +303,7 @@ REDSHIFT_SCHEMA_YCBM = 'External YCBM schema name'
 
 SISEDO_ZERO_COUNT_ACCEPTABLE = False
 
+SQLALCHEMY_DATABASE_URI = 'postgresql://nessie:nessie@localhost:5432/nessie'
 SQLALCHEMY_TRACK_MODIFICATIONS = False
 
 TEMPFILE_DIR = '/var/tmp'
