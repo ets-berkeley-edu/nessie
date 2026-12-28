@@ -31,6 +31,7 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
+    'rds': {'username': 'nessie', 'password': 'nessie', 'host': 'localhost', 'port': 5432, 'database': 'nessie_test'},
     'redshift': {'database': 'nessie_redshift_test', 'host': 'localhost', 'port': 5432, 'user': 'nessie', 'password': 'nessie'},
     'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
     'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
@@ -94,7 +95,6 @@ REDSHIFT_SCHEMA_INTERMEDIATE = 'intermediate_test'
 REDSHIFT_SCHEMA_SISEDO = 'sisedo_test'
 REDSHIFT_SCHEMA_STUDENT = 'student_test'
 
-SQLALCHEMY_DATABASE_URI = 'postgresql://nessie:nessie@localhost:5432/nessie_test'
 
 LOGGING_LOCATION = 'STDOUT'
 

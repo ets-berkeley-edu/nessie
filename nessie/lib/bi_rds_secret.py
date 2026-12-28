@@ -24,17 +24,13 @@ ENHANCEMENTS, OR MODIFICATIONS.
 """
 
 import re
-from urllib.parse import quote
 
 from nessie.externals import secrets_manager
+from nessie.lib import db_uri
 
 """Connection URI for the BI Reports (LA Reports) RDS database, built at runtime from a Secrets Manager secret."""
 
 BI_RDS_LA_REPORTS_SECRET_ID = 'bi-rds-la-reports'  # noqa: S105
-
-# A hostname, IPv4 address or bare IPv6 address; nothing that could alter the structure of the URI.
-HOST_PATTERN = re.compile(r'^[A-Za-z0-9._:-]+$')
-
 
 # Unquoted SQL identifier: the Tableau user is interpolated into GRANT statements as-is.
 SQL_IDENTIFIER_PATTERN = re.compile(r'^[A-Za-z_][A-Za-z0-9_$]*$')
@@ -42,14 +38,7 @@ SQL_IDENTIFIER_PATTERN = re.compile(r'^[A-Za-z_][A-Za-z0-9_$]*$')
 
 def get_la_reports_uri():
     """Return a postgresql:// URI, or raise RuntimeError if the secret is missing or malformed. The URI contains the password."""
-    secret = _get_secret(connection=True)
-    host = secret['host']
-    if ':' in host:
-        host = f'[{host}]'
-    username = quote(secret['username'], safe='')
-    password = quote(secret['password'], safe='')
-    database = quote(secret['database'], safe='')
-    return f"postgresql://{username}:{password}@{host}:{int(secret['port'])}/{database}"
+    return db_uri.build_uri(_get_secret(connection=True))
 
 
 def get_tableau_user():
@@ -64,22 +53,9 @@ def _get_secret(connection=False, tableau_user=False):
         problems.append('secret not found')
     else:
         if connection:
-            string_keys = ('username', 'password', 'host', 'database')
-            problems += [f'"{key}" must be a non-empty string' for key in string_keys if not _non_empty_string(secret.get(key))]
-            if _non_empty_string(secret.get('host')) and not HOST_PATTERN.match(secret['host']):
-                problems.append('"host" must be a hostname or IP address')
-            if not _valid_port(secret.get('port')):
-                problems.append('"port" must be an integer')
-        if tableau_user and not (_non_empty_string(secret.get('tableau_user')) and SQL_IDENTIFIER_PATTERN.match(secret['tableau_user'])):
+            problems += db_uri.connection_problems(secret)
+        if tableau_user and not (db_uri.non_empty_string(secret.get('tableau_user')) and SQL_IDENTIFIER_PATTERN.match(secret['tableau_user'])):
             problems.append('"tableau_user" must be an unquoted SQL identifier (letters, digits, underscore, dollar sign)')
     if problems:
         raise RuntimeError(f'BI RDS settings unavailable (secret id {BI_RDS_LA_REPORTS_SECRET_ID}): {"; ".join(problems)}')
     return secret
-
-
-def _non_empty_string(value):
-    return isinstance(value, str) and bool(value)
-
-
-def _valid_port(value):
-    return (isinstance(value, int) and not isinstance(value, bool)) or (isinstance(value, str) and value.isdigit())
