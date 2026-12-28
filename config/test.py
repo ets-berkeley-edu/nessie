@@ -31,6 +31,7 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
+    'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
     'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
     'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
     'asc-athletes-api': {'api_key': 'test-key'},
@@ -39,7 +40,6 @@ SECRETS_OVERRIDES = {
     'cal1card-photo-api': {'username': 'test-user', 'password': 'test-password'},
 }
 
-API_UPLOAD_KEYS = ['test-upload-key']
 API_UPLOAD_BUCKETS = ['mock-bucket', 'mock-bucket-2']
 API_UPLOAD_BUCKETS_PROTECTED = ['mock-protected-bucket']
 

@@ -23,13 +23,14 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
+import hmac
 from functools import wraps
 
-from flask import current_app as app
 from flask import request
 from flask_login import current_user
 
 from nessie.api.errors import UnauthorizedRequestError
+from nessie.lib import api_credentials
 
 
 def auth_required(f):
@@ -53,9 +54,21 @@ def api_key_required(f):
 
 
 def valid_worker_credentials(username, password):
-    return username == app.config['API_USERNAME'] and password == app.config['API_PASSWORD']
+    expected_username, expected_password = api_credentials.get_api_credentials()
+    # Evaluate both comparisons so that timing does not reveal whether the username was right.
+    username_ok = _constant_time_equal(username, expected_username)
+    password_ok = _constant_time_equal(password, expected_password)
+    return username_ok and password_ok
 
 
 def _api_key_ok():
     api_key = request.headers.get('app-key')
-    return bool(api_key) and api_key in app.config['API_UPLOAD_KEYS']
+    if not api_key:
+        return False
+    # Compare against every key (no short-circuit) so that timing does not reveal which key matched.
+    matches = [_constant_time_equal(api_key, key) for key in api_credentials.get_upload_keys()]
+    return any(matches)
+
+
+def _constant_time_equal(supplied, expected):
+    return isinstance(supplied, str) and hmac.compare_digest(supplied.encode('utf-8'), expected.encode('utf-8'))

@@ -28,7 +28,7 @@ from urllib.parse import urlunparse
 
 from flask import current_app as app
 
-from nessie.lib import http
+from nessie.lib import api_credentials, http
 from nessie.lib.mockingbird import fixture
 
 """Client code allowing a 'highlands' instance to dispatch requests to the 'lowlands'."""
@@ -56,7 +56,8 @@ def build_url(command):
 
 
 def request(url, data=None):
-    credentials = app.config['API_USERNAME'] + ':' + app.config['API_PASSWORD']
+    username, password = api_credentials.get_api_credentials()
+    credentials = f'{username}:{password}'
     authorization = 'Basic ' + base64.b64encode(credentials.encode('utf-8')).decode('utf-8')
     headers = {
         'Authorization': authorization,

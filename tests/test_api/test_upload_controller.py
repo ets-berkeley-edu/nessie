@@ -31,7 +31,7 @@ import pytest
 from botocore.exceptions import ClientError as BotoClientError
 from botocore.exceptions import ConnectionError as BotoConnectionError
 
-from tests.util import mock_s3, override_config
+from tests.util import mock_s3, override_config, upload_key
 
 # 21:30 UTC is 14:30 in America/Los_Angeles, the configured TIMEZONE.
 FROZEN_NOW = datetime(2026, 8, 11, 21, 30, tzinfo=timezone.utc)
@@ -88,17 +88,17 @@ class TestUploadControllerAuthentication:
 class TestUploadControllerFileHandling:
     """Upload API file handling."""
 
-    def test_no_file(self, app, client, api_path):
+    def test_no_file(self, app, client, api_path):  # noqa: ARG002
         """Refuse a request with no file."""
         response = client.post(
             api_path,
-            headers={'app-key': app.config['API_UPLOAD_KEYS'][0]},
+            headers={'app-key': upload_key()},
             content_type='multipart/form-data',
         )
         assert response.status_code == 400
         assert response.json['message'] == 'Request must include exactly one file.'
 
-    def test_multiple_files(self, app, client, api_path):
+    def test_multiple_files(self, app, client, api_path):  # noqa: ARG002
         """Refuse a request with more than one file."""
         response = client.post(
             api_path,
@@ -106,7 +106,7 @@ class TestUploadControllerFileHandling:
                 'file1': (io.BytesIO(b'one'), 'one.txt'),
                 'file2': (io.BytesIO(b'two'), 'two.txt'),
             },
-            headers={'app-key': app.config['API_UPLOAD_KEYS'][0]},
+            headers={'app-key': upload_key()},
             content_type='multipart/form-data',
         )
         assert response.status_code == 400
@@ -116,12 +116,12 @@ class TestUploadControllerFileHandling:
 class TestUploadAscAdvisingNotes:
     """ASC advising notes upload."""
 
-    def test_invalid_json(self, app, client):
+    def test_invalid_json(self, app, client):  # noqa: ARG002
         """Refuse a request whose body is not valid JSON."""
         response = post_file(
             client,
             '/api/upload/asc_advising_notes',
-            app.config['API_UPLOAD_KEYS'][0],
+            upload_key(),
             contents=b'not json',
         )
         assert response.status_code == 400
@@ -140,7 +140,7 @@ class TestUploadAscAdvisingNotes:
             response = post_file(
                 client,
                 '/api/upload/asc_advising_notes',
-                app.config['API_UPLOAD_KEYS'][0],
+                upload_key(),
                 contents=contents,
                 filename='notes.json',
             )
@@ -156,7 +156,7 @@ class TestUploadAscAdvisingNotes:
             response = post_file(
                 client,
                 '/api/upload/asc_advising_notes',
-                app.config['API_UPLOAD_KEYS'][0],
+                upload_key(),
                 contents=b'{"notes": []}',
             )
             assert response.status_code == 500
@@ -166,23 +166,23 @@ class TestUploadAscAdvisingNotes:
 class TestUploadCoeAdvisees:
     """COE advisees upload."""
 
-    def test_empty_file(self, app, client):
+    def test_empty_file(self, app, client):  # noqa: ARG002
         """Refuse a request whose TSV contains no rows."""
         response = post_file(
             client,
             '/api/upload/coe_advisees',
-            app.config['API_UPLOAD_KEYS'][0],
+            upload_key(),
             contents=b'',
         )
         assert response.status_code == 400
         assert response.json['message'] == 'Uploaded file contains no rows.'
 
-    def test_invalid_tsv(self, app, client):
+    def test_invalid_tsv(self, app, client):  # noqa: ARG002
         """Refuse a request whose body is not valid UTF-8 TSV."""
         response = post_file(
             client,
             '/api/upload/coe_advisees',
-            app.config['API_UPLOAD_KEYS'][0],
+            upload_key(),
             contents=b'\xff\xfe',
         )
         assert response.status_code == 400
@@ -205,7 +205,7 @@ class TestUploadCoeAdvisees:
             response = post_file(
                 client,
                 '/api/upload/coe_advisees',
-                app.config['API_UPLOAD_KEYS'][0],
+                upload_key(),
                 contents=contents,
                 filename='advisees.tsv',
             )
@@ -220,23 +220,23 @@ class TestUploadCoeAdvisees:
 class TestUploadOuaAdmissions:
     """OUA admissions upload."""
 
-    def test_empty_file(self, app, client):
+    def test_empty_file(self, app, client):  # noqa: ARG002
         """Refuse a request whose CSV contains no rows."""
         response = post_file(
             client,
             '/api/upload/oua_admissions',
-            app.config['API_UPLOAD_KEYS'][0],
+            upload_key(),
             contents=b'',
         )
         assert response.status_code == 400
         assert response.json['message'] == 'Uploaded file contains no rows.'
 
-    def test_invalid_csv(self, app, client):
+    def test_invalid_csv(self, app, client):  # noqa: ARG002
         """Refuse a request whose body is not valid UTF-8 CSV."""
         response = post_file(
             client,
             '/api/upload/oua_admissions',
-            app.config['API_UPLOAD_KEYS'][0],
+            upload_key(),
             contents=b'\xff\xfe',
         )
         assert response.status_code == 400
@@ -255,7 +255,7 @@ class TestUploadOuaAdmissions:
             response = post_file(
                 client,
                 '/api/upload/oua_admissions',
-                app.config['API_UPLOAD_KEYS'][0],
+                upload_key(),
                 contents=contents,
                 filename='admissions.csv',
             )

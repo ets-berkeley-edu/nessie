@@ -24,9 +24,11 @@ ENHANCEMENTS, OR MODIFICATIONS.
 """
 
 
+import copy
 import json
 import os
 import re
+import time
 
 import boto3
 from botocore.exceptions import ClientError as BotoClientError
@@ -60,6 +62,9 @@ def get_client():
 
 
 DEPLOYMENT_ENVS = ('dev', 'qa', 'prod')
+
+# {secret name: (expiry on the monotonic clock, secret)}. Only populated by callers that opt in with cache_seconds.
+_cache = {}
 
 
 def get_deployment_env():
@@ -98,13 +103,26 @@ def get_secret_override(secret_id):
     return override
 
 
-def get_secret(secret_id):
+def clear_cache():
+    _cache.clear()
+
+
+def get_secret(secret_id, cache_seconds=0):
+    """Return the secret, or None if it cannot be retrieved.
+
+    Callers that run per web request, rather than per job run, can pass cache_seconds to avoid a Secrets Manager round trip
+    each time; a rotated secret then takes up to that long to be picked up. Failures are never cached.
+    """
     override = get_secret_override(secret_id)
     if override is not None:
         app.logger.info(f'Using local override for secret {secret_id}')
         return override
 
     secret_name = get_secret_name(secret_id)
+    cached = _cache.get(secret_name)
+    if cache_seconds and cached and cached[0] > time.monotonic():
+        return copy.deepcopy(cached[1])
+
     client = get_client()
     try:
         get_secret_value_response = client.get_secret_value(SecretId=secret_name)
@@ -115,5 +133,7 @@ def get_secret(secret_id):
 
     secret = json.loads(get_secret_value_response['SecretString'])
     app.logger.info(f'Secret retrieved for {secret_name} with length {len(secret)}')
+    if cache_seconds:
+        _cache[secret_name] = (time.monotonic() + cache_seconds, copy.deepcopy(secret))
 
     return secret

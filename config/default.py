@@ -48,9 +48,6 @@ CSRF_SESSION_KEY = 'secret'
 # Used to encrypt session cookie.
 SECRET_KEY = 'secret'  # noqa: S105
 # Used to authorize administrative API.
-API_USERNAME = 'username'
-API_PASSWORD = 'password'  # noqa: S105
-API_UPLOAD_KEYS = []
 API_UPLOAD_BUCKETS = []
 API_UPLOAD_BUCKETS_PROTECTED = []
 # UIDs of authorized 'Admin' users

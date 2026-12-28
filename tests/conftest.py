@@ -46,6 +46,13 @@ def _isolate_secrets_env(monkeypatch):
     monkeypatch.delenv('NESSIE_SECRETS_ENV', raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _clear_secrets_cache():
+    """Keep cached secrets from one test from leaking into the next."""
+    from nessie.externals import secrets_manager
+    secrets_manager.clear_cache()
+
+
 @pytest.fixture(scope='session')
 def app(request):
     """Fixture application object, shared by all tests."""
