@@ -27,6 +27,7 @@ from flask import current_app as app
 
 from nessie.externals import rds, redshift
 from nessie.jobs.background_job import BackgroundJob, BackgroundJobError
+from nessie.lib import bi_rds_secret
 from nessie.lib.util import resolve_sql_template
 
 """Logic for BI Reports bCourses Service (CD2) Redshift internal and RDS schemas refresh job."""
@@ -45,7 +46,7 @@ class BiRefreshBcoursesServiceCd2Schemas(BackgroundJob):
             raise BackgroundJobError('Failed to refresh BI Reports bCourses Service CD2 Redshift internal schema.')
 
         resolved_ddl_rds = resolve_sql_template('bi_create_bcourses_service_cd2_rds_schema.template.sql')
-        bi_rds_uri_la_reports = app.config['BI_RDS_URI_LA_REPORTS']
+        bi_rds_uri_la_reports = bi_rds_secret.get_la_reports_uri()
         if rds.execute(resolved_ddl_rds, rds_uri=bi_rds_uri_la_reports):
             app.logger.info('BI Reports bCourses Service CD2 RDS schema refreshed.')
         else:

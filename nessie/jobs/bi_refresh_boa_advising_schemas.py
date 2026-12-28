@@ -28,6 +28,7 @@ from flask import current_app as app
 from nessie.externals import rds, redshift
 from nessie.jobs.background_job import BackgroundJob, BackgroundJobError
 from nessie.jobs.refresh_boa_app_rds_data_schema import RefreshBoaAppRdsDataSchema
+from nessie.lib import bi_rds_secret
 from nessie.lib.util import get_redshift_schema_boa_app_rds_data, resolve_sql_template
 
 """Logic for BI Reports BOA Advising Notes Redshift internal and RDS Schemas Refresh Job."""
@@ -53,7 +54,7 @@ class BiRefreshBoaAdvisingSchemas(BackgroundJob):
         if redshift.execute_ddl_script(resolved_ddl_redshift):
             app.logger.info('BI Reports BOA Advising Notes Redshift internal schema refreshed.')
 
-            bi_rds_uri_la_reports = app.config['BI_RDS_URI_LA_REPORTS']
+            bi_rds_uri_la_reports = bi_rds_secret.get_la_reports_uri()
             users_arr = app.config['BI_RDS_CE3_ADD_USERS']
             users_str = ', '.join([str(u) for u in users_arr])
             rds_template = 'bi_create_boa_advising_rds_schema.template.sql'
