@@ -53,8 +53,6 @@ PG_ADVISORY_LOCK_IDS = {
     'JOB_GENERATE_ALL_TABLES': 3000,
     'JOB_GENERATE_CURRENT_TERM_FEEDS': 3500,
     'JOB_LOAD_ADVISING_NOTES': 4000,
-    'JOB_IMPORT_PIAZZA_API': 6000,
-    'JOB_TRANSFORM_PIAZZA_DATA': 6050,
     'JOB_IMPORT_EDL': 7000,
     'JOB_IMPORT_YCBM': 7500,
     'JOB_TRIGGER_CD2_QUERY_SNAPSHOT': 1200,
@@ -83,7 +81,7 @@ def initialize_job_schedules(_app, force=False):
         schedule_all_jobs(force)
 
 
-def schedule_all_jobs(force=False):  # noqa: PLR0915
+def schedule_all_jobs(force=False):
     from nessie.jobs.bi_grant_readonly_access import BiGrantReadonlyAccess
     from nessie.jobs.bi_refresh_bcourses_service_cd2_schemas import BiRefreshBcoursesServiceCd2Schemas
     from nessie.jobs.bi_refresh_boa_advising_schemas import BiRefreshBoaAdvisingSchemas
@@ -101,7 +99,6 @@ def schedule_all_jobs(force=False):  # noqa: PLR0915
     from nessie.jobs.generate_intermediate_tables import GenerateIntermediateTables
     from nessie.jobs.generate_merged_student_feeds import GenerateMergedStudentFeeds
     from nessie.jobs.import_canvas_enrollments_api import ImportCanvasEnrollmentsApi
-    from nessie.jobs.import_piazza_api_data import ImportPiazzaApiData
     from nessie.jobs.import_ycbm_api import ImportYcbmApi
     from nessie.jobs.index_advising_notes import IndexAdvisingNotes
     from nessie.jobs.index_enrollments import IndexEnrollments
@@ -116,7 +113,6 @@ def schedule_all_jobs(force=False):  # noqa: PLR0915
     from nessie.jobs.retrieve_and_dispatch_cd2_file_urls import RetrieveAndDispatchCD2FileUrls
     from nessie.jobs.retrieve_canvas_data_2_snapshots import RetrieveCanvasData2Snapshots
     from nessie.jobs.sync_canvas_snapshots import SyncCanvasSnapshots
-    from nessie.jobs.transform_piazza_api_data import TransformPiazzaApiData
     from nessie.jobs.trigger_cd2_query_jobs import TriggerCD2QueryJobs
     from nessie.jobs.update_academic_participation_data import UpdateAcademicParticipationData
     from nessie.jobs.verify_sis_advising_note_attachments import VerifySisAdvisingNoteAttachments
@@ -195,8 +191,6 @@ def schedule_all_jobs(force=False):  # noqa: PLR0915
         ],
         force,
     )
-    schedule_job(sched, 'JOB_IMPORT_PIAZZA_API', ImportPiazzaApiData, force)
-    schedule_job(sched, 'JOB_TRANSFORM_PIAZZA_DATA', TransformPiazzaApiData, force)
     schedule_job(sched, 'JOB_IMPORT_EDL', CreateEdlSchema, force)
     schedule_job(sched, 'JOB_UPDATE_ACADEMIC_PARTICIPATION', UpdateAcademicParticipationData, force)
     schedule_chained_job(
