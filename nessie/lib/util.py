@@ -26,6 +26,7 @@ ENHANCEMENTS, OR MODIFICATIONS.
 import hashlib
 import inspect
 import re
+import string
 from datetime import datetime
 
 import pytz
@@ -33,9 +34,15 @@ from dateutil.rrule import DAILY, rrule
 from flask import current_app as app
 
 from nessie.externals.s3 import get_subfolders_with_prefix
+from nessie.lib import bi_rds_secret, redshift_secret
 from nessie.lib.berkeley import current_term_id, earliest_term_id
 
 """Generic utilities."""
+
+SECRET_TEMPLATE_VALUES = {
+    'bi_rds_tableau_user': bi_rds_secret.get_tableau_user,
+    'rds_dblink_to_redshift': redshift_secret.get_dblink_name,
+}
 
 
 def encoded_tsv_row(elements):
@@ -245,7 +252,6 @@ def resolve_sql_template_string(template_string, **kwargs):
         'bi_rds_boa_advising_role': app.config['BI_RDS_BOA_ADVISING_ROLE'],
         'bi_rds_schema_bcourses_service_cd2': app.config['BI_RDS_SCHEMA_BCOURSES_SERVICE_CD2'],
         'bi_rds_schema_boa_advising': app.config['BI_RDS_SCHEMA_BOA_ADVISING'],
-        'bi_rds_tableau_user': app.config['BI_RDS_TABLEAU_USER'],
         'bi_readonly_group': app.config['BI_READONLY_GROUP'],
         'bi_redshift_la_reports_dblink_group': app.config['BI_REDSHIFT_LA_REPORTS_DBLINK_GROUP'],
         'bi_redshift_schema_bcourses_service_cd2': app.config['BI_REDSHIFT_SCHEMA_BCOURSES_SERVICE_CD2'],
@@ -258,7 +264,6 @@ def resolve_sql_template_string(template_string, **kwargs):
         'rds_app_ripley_user': app.config['RDS_APP_RIPLEY_USER'],
         'rds_dblink_role_damien': app.config['RDS_DBLINK_ROLE_DAMIEN'],
         'rds_dblink_role_diablo': app.config['RDS_DBLINK_ROLE_DIABLO'],
-        'rds_dblink_to_redshift': app.config['REDSHIFT_DATABASE'] + '_redshift',
         'rds_schema_advising_appointments': app.config['RDS_SCHEMA_ADVISING_APPOINTMENTS'],
         'rds_schema_advising_notes': app.config['RDS_SCHEMA_ADVISING_NOTES'],
         'rds_schema_advisor': app.config['RDS_SCHEMA_ADVISOR'],
@@ -338,6 +343,12 @@ def resolve_sql_template_string(template_string, **kwargs):
     }
     # Kwargs may be passed in to modify default template data.
     template_data.update(kwargs)
+    # Values that come from Secrets Manager are looked up only when the template uses them, so that resolving an unrelated
+    # template neither costs a lookup nor depends on that secret existing.
+    used_fields = {re.split(r'[.\[]', field)[0] for _, field, _, _ in string.Formatter().parse(template_string) if field}
+    for field, get_value in SECRET_TEMPLATE_VALUES.items():
+        if field in used_fields and field not in template_data:
+            template_data[field] = get_value()
     return template_string.format(**template_data)
 
 

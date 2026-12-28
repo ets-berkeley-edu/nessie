@@ -30,14 +30,16 @@ from smtplib import SMTP
 
 from flask import current_app as app
 
+from nessie.externals import secrets_manager
+
+BCOP_SMTP_SECRET_ID = 'bcop-smtp'  # noqa: S105
+
 
 class BConnected:
 
     def __init__(self):
-        self.bcop_smtp_password = app.config['BCOP_SMTP_PASSWORD']
         self.bcop_smtp_port = app.config['BCOP_SMTP_PORT']
         self.bcop_smtp_server = app.config['BCOP_SMTP_SERVER']
-        self.bcop_smtp_username = app.config['BCOP_SMTP_USERNAME']
 
     def send(
             self,
@@ -53,11 +55,13 @@ class BConnected:
         subject_line = _decorated_subject_line(subject_line)
 
         def _send():
+            # Credentials are needed only when actually sending, so fetch them here and before connecting.
+            username, password = get_smtp_credentials()
             smtp = SMTP(self.bcop_smtp_server, port=self.bcop_smtp_port)
             # TLS encryption
             smtp.starttls()
             smtp.set_debuglevel(app.logger.level == logging.DEBUG)
-            smtp.login(self.bcop_smtp_username, self.bcop_smtp_password)
+            smtp.login(username, password)
 
             emails_sent_to = set()
             from_address = f"Nessie Operations <{app.config['EMAIL_FROM_ADDRESS']}>"
@@ -106,6 +110,14 @@ class BConnected:
             return config_value if isinstance(config_value, list) else [config_value]
         else:
             return [user['email']]
+
+
+def get_smtp_credentials():
+    secret = secrets_manager.get_secret(BCOP_SMTP_SECRET_ID)
+    missing = [key for key in ('username', 'password') if not secret or not secret.get(key)]
+    if missing:
+        raise RuntimeError(f'bCOP SMTP credentials unavailable (secret id {BCOP_SMTP_SECRET_ID}, missing keys {missing})')
+    return secret['username'], secret['password']
 
 
 def _decorated_subject_line(subject_line):

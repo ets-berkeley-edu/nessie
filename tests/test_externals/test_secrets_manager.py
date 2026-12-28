@@ -104,3 +104,83 @@ class TestGetSecret:
         monkeypatch.setenv('EB_ENVIRONMENT', 'nessie-highlands-prod')
         with override_config(app, 'SECRETS_OVERRIDES', {'canvas-data-2': {'ENV': 'override'}}):
             assert canvas_data_2.get_cd2_secret()['ENV'] == 'prod'
+
+
+class TestSecretCache:
+    """Opt-in caching, for callers that read a secret on every web request."""
+
+    @pytest.fixture
+    def counted(self, app, secrets_mock, monkeypatch):  # noqa: ARG002
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
+        calls = []
+        real_get_client = secrets_manager.get_client
+
+        def counting_client():
+            client = real_get_client()
+            real = client.get_secret_value
+
+            def get_secret_value(**kwargs):
+                calls.append(kwargs['SecretId'])
+                return real(**kwargs)
+
+            client.get_secret_value = get_secret_value
+            return client
+
+        monkeypatch.setattr(secrets_manager, 'get_client', counting_client)
+        return calls
+
+    def test_not_cached_by_default(self, app, counted):
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            secrets_manager.get_secret('canvas-data-2')
+            secrets_manager.get_secret('canvas-data-2')
+        assert len(counted) == 2
+
+    def test_cached_within_ttl_then_refetched(self, app, counted, monkeypatch):
+        now = [1000.0]
+        monkeypatch.setattr(secrets_manager.time, 'monotonic', lambda: now[0])
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            first = secrets_manager.get_secret('canvas-data-2', cache_seconds=60)
+            now[0] += 59
+            assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60) == first
+            assert len(counted) == 1
+            now[0] += 2
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)
+            assert len(counted) == 2
+
+    def test_cache_returns_copies(self, app, counted):  # noqa: ARG002
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['DAP_API_URL'] = 'tampered'
+            assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['DAP_API_URL'] == 'https://dap.example.com'
+
+    def test_failures_not_cached(self, app, counted):
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            assert secrets_manager.get_secret('no-such-secret', cache_seconds=60) is None
+            assert secrets_manager.get_secret('no-such-secret', cache_seconds=60) is None
+        assert len(counted) == 2
+
+    def test_cache_is_per_environment(self, app, counted, monkeypatch):  # noqa: ARG002
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['ENV'] == 'qa'
+            monkeypatch.setenv('NESSIE_SECRETS_ENV', 'dev')
+            assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['ENV'] == 'dev'
+
+    def test_override_bypasses_cache(self, app, counted):
+        with override_config(app, 'SECRETS_OVERRIDES', {'canvas-data-2': {'ENV': 'override'}}):
+            assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60) == {'ENV': 'override'}
+        assert not counted
+
+    def test_clear_single_secret(self, app, counted):
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)
+            secrets_manager.clear_cache('canvas-data-2')
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)
+        assert len(counted) == 2
+
+    def test_cache_forever(self, app, counted, monkeypatch):
+        now = [1000.0]
+        monkeypatch.setattr(secrets_manager.time, 'monotonic', lambda: now[0])
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=secrets_manager.CACHE_FOREVER)
+            now[0] += 10 ** 9
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=secrets_manager.CACHE_FOREVER)
+        assert len(counted) == 1

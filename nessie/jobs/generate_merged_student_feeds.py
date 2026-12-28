@@ -52,7 +52,6 @@ from nessie.models.student_schema_manager import refresh_all_from_staging, trunc
 class GenerateMergedStudentFeeds(BackgroundJob):
 
     rds_schema = app.config['RDS_SCHEMA_STUDENT']
-    rds_dblink_to_redshift = app.config['REDSHIFT_DATABASE'] + '_redshift'
     student_schema = queries.student_schema()
     redshift_edl_schema = queries.edl_external_schema()
 

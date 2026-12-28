@@ -30,6 +30,8 @@ import psycopg2
 import psycopg2.extras
 from flask import current_app as app
 
+from nessie.externals import secrets_manager
+from nessie.lib import rds_secret
 from nessie.lib.db import get_psycopg_cursor, get_psycopg_cursor_streaming
 
 """Client code to run queries against RDS."""
@@ -85,17 +87,21 @@ def transaction(rds_uri=None):
 
 @contextmanager
 def _get_cursor(autocommit=True, operation='write', rds_uri=None):
-    uri = rds_uri or app.config.get('SQLALCHEMY_DATABASE_URI')
-    with get_psycopg_cursor(
-        operation=operation,
-        autocommit=autocommit,
-        uri=uri,
-    ) as cursor:
-        yield cursor
+    uri = rds_uri or rds_secret.get_database_uri()
+    try:
+        with get_psycopg_cursor(
+            operation=operation,
+            autocommit=autocommit,
+            uri=uri,
+        ) as cursor:
+            yield cursor
+    except psycopg2.OperationalError as e:
+        _handle_authentication_failure(e)
+        raise
 
 
 def _get_streaming_cursor(rds_uri=None):
-    uri = rds_uri or app.config.get('SQLALCHEMY_DATABASE_URI')
+    uri = rds_uri or rds_secret.get_database_uri()
     try:
         cursor = get_psycopg_cursor_streaming(uri=uri)
         cursor.itersize = CURSOR_ITERSIZE
@@ -134,7 +140,14 @@ def _execute_streaming(sql, cursor, params):
     app.logger.debug(f'Redshift query (cursor {cursor.name} streaming results:\n{sql}\n{params_to_log}')
 
 
+def _handle_authentication_failure(e):
+    if 'password authentication failed' in str(e):
+        # The cached password may have been rotated; fetch it afresh on the next connection.
+        secrets_manager.clear_cache(rds_secret.RDS_SECRET_ID)
+
+
 def _handle_psycopg2_error(e):
+    _handle_authentication_failure(e)
     error_str = str(e)
     if e.pgcode:
         error_str += f'{e.pgcode}: {e.pgerror}\n'

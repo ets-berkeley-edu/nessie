@@ -32,6 +32,7 @@ from flask import current_app as app
 
 from nessie.externals import rds, redshift, s3
 from nessie.jobs.background_job import BackgroundJob, BackgroundJobError, verify_external_schema
+from nessie.lib import redshift_secret
 from nessie.lib.util import encoded_tsv_row, get_s3_coe_daily_path, resolve_sql_template, resolve_sql_template_string
 
 """Logic for COE schema creation job."""
@@ -41,7 +42,6 @@ external_schema = app.config['REDSHIFT_SCHEMA_COE_EXTERNAL']
 internal_schema = app.config['REDSHIFT_SCHEMA_COE']
 internal_schema_identifier = psycopg2.sql.Identifier(internal_schema)
 rds_schema = app.config['RDS_SCHEMA_COE']
-rds_dblink_to_redshift = app.config['REDSHIFT_DATABASE'] + '_redshift'
 
 
 class CreateCoeSchema(BackgroundJob):
@@ -118,6 +118,7 @@ class CreateCoeSchema(BackgroundJob):
         return 'COE internal schema created.'
 
     def refresh_rds_indexes(self, coe_rows, transaction):
+        rds_dblink_to_redshift = redshift_secret.get_dblink_name()
         if len(coe_rows):
             if not transaction.execute(f'TRUNCATE {rds_schema}.students'):
                 return False

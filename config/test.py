@@ -31,13 +31,17 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
+    'rds': {'username': 'nessie', 'password': 'nessie', 'host': 'localhost', 'port': 5432, 'database': 'nessie_test'},
+    'redshift': {'database': 'nessie_redshift_test', 'host': 'localhost', 'port': 5432, 'user': 'nessie', 'password': 'nessie'},
+    'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
+    'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
+    'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
     'asc-athletes-api': {'api_key': 'test-key'},
     'canvas-data-api': {'api_key': 'test-key', 'api_secret': 'test-secret'},
     'canvas-http': {'tokens': ['test-token-1', 'test-token-2']},
     'cal1card-photo-api': {'username': 'test-user', 'password': 'test-password'},
 }
 
-API_UPLOAD_KEYS = ['test-upload-key']
 API_UPLOAD_BUCKETS = ['mock-bucket', 'mock-bucket-2']
 API_UPLOAD_BUCKETS_PROTECTED = ['mock-protected-bucket']
 
@@ -59,11 +63,6 @@ RDS_SCHEMA_SIS_INTERNAL = 'sis_internal_test'
 RDS_SCHEMA_STUDENT = 'student_test'
 RDS_SCHEMA_TERMS = 'terms_test'
 
-REDSHIFT_DATABASE = 'nessie_redshift_test'
-REDSHIFT_HOST = 'localhost'
-REDSHIFT_PASSWORD = 'nessie'  # noqa: S105
-REDSHIFT_PORT = 5432
-REDSHIFT_USER = 'nessie'
 
 # Set all these users to 'nessie' to avoid creating a bunch of new roles for tests.
 RDS_APP_BOA_USER = 'nessie'
@@ -96,7 +95,6 @@ REDSHIFT_SCHEMA_INTERMEDIATE = 'intermediate_test'
 REDSHIFT_SCHEMA_SISEDO = 'sisedo_test'
 REDSHIFT_SCHEMA_STUDENT = 'student_test'
 
-SQLALCHEMY_DATABASE_URI = 'postgresql://nessie:nessie@localhost:5432/nessie_test'
 
 LOGGING_LOCATION = 'STDOUT'
 

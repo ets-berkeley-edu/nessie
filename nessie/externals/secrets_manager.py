@@ -24,9 +24,13 @@ ENHANCEMENTS, OR MODIFICATIONS.
 """
 
 
+import copy
 import json
+import math
 import os
 import re
+import threading
+import time
 
 import boto3
 from botocore.exceptions import ClientError as BotoClientError
@@ -60,6 +64,13 @@ def get_client():
 
 
 DEPLOYMENT_ENVS = ('dev', 'qa', 'prod')
+
+# {secret name: (expiry on the monotonic clock, secret)}. Only populated by callers that opt in with cache_seconds.
+_cache = {}
+_cache_lock = threading.Lock()
+
+# Pass as cache_seconds to keep a secret for the life of the process.
+CACHE_FOREVER = math.inf
 
 
 def get_deployment_env():
@@ -98,13 +109,52 @@ def get_secret_override(secret_id):
     return override
 
 
-def get_secret(secret_id):
+def clear_cache(secret_id=None):
+    """Forget cached secrets: every one, or (for the current environment) just secret_id."""
+    if secret_id is None:
+        _cache.clear()
+    else:
+        _cache.pop(get_secret_name(secret_id), None)
+
+
+def get_secret(secret_id, cache_seconds=0):
+    """Return the secret, or None if it cannot be retrieved.
+
+    Callers that run per web request or per database connection, rather than per job run, can pass cache_seconds to avoid
+    a Secrets Manager round trip each time; a rotated secret then takes up to that long to be picked up. Concurrent callers
+    on a cold cache wait for a single fetch. Failures are never cached.
+    """
     override = get_secret_override(secret_id)
     if override is not None:
         app.logger.info(f'Using local override for secret {secret_id}')
         return override
 
     secret_name = get_secret_name(secret_id)
+    if not cache_seconds:
+        return _fetch_secret(secret_name)
+
+    cached = _get_cached(secret_name)
+    if cached is not None:
+        return cached
+    with _cache_lock:
+        # Another thread may have filled the cache while this one waited for the lock.
+        cached = _get_cached(secret_name)
+        if cached is not None:
+            return cached
+        secret = _fetch_secret(secret_name)
+        if secret is not None:
+            _cache[secret_name] = (time.monotonic() + cache_seconds, copy.deepcopy(secret))
+        return secret
+
+
+def _get_cached(secret_name):
+    cached = _cache.get(secret_name)
+    if cached and cached[0] > time.monotonic():
+        return copy.deepcopy(cached[1])
+    return None
+
+
+def _fetch_secret(secret_name):
     client = get_client()
     try:
         get_secret_value_response = client.get_secret_value(SecretId=secret_name)
@@ -115,5 +165,4 @@ def get_secret(secret_id):
 
     secret = json.loads(get_secret_value_response['SecretString'])
     app.logger.info(f'Secret retrieved for {secret_name} with length {len(secret)}')
-
     return secret

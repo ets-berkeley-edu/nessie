@@ -29,6 +29,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from nessie.jobs.background_job import check_for_stalled_job
 from nessie.jobs.create_calendly_schema import CreateCalendlySchema
 from nessie.jobs.import_calendly_api import ImportCalendlyApi
+from nessie.lib import rds_secret
 
 """Background job scheduling."""
 
@@ -75,7 +76,7 @@ def initialize_job_schedules(_app, force=False):
 
     global sched
     if app.config['JOB_SCHEDULING_ENABLED']:
-        db_jobstore = SQLAlchemyJobStore(url=app.config['SQLALCHEMY_DATABASE_URI'], tablename='apscheduler_jobs')
+        db_jobstore = SQLAlchemyJobStore(url=rds_secret.get_database_uri(), tablename='apscheduler_jobs')
         sched = BackgroundScheduler(jobstores={'default': db_jobstore})
         sched.start()
         schedule_all_jobs(force)

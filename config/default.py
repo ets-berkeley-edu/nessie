@@ -30,10 +30,8 @@ import os
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
 # bConnected On-Premise (bCOP) SMTP server
-BCOP_SMTP_PASSWORD = None
 BCOP_SMTP_PORT = 587
 BCOP_SMTP_SERVER = 'bcop.berkeley.edu'
-BCOP_SMTP_USERNAME = None
 
 BLUE_SFTP_HOST = 'hostname'
 BLUE_SFTP_PORT = 22
@@ -50,9 +48,6 @@ CSRF_SESSION_KEY = 'secret'
 # Used to encrypt session cookie.
 SECRET_KEY = 'secret'  # noqa: S105
 # Used to authorize administrative API.
-API_USERNAME = 'username'
-API_PASSWORD = 'password'  # noqa: S105
-API_UPLOAD_KEYS = []
 API_UPLOAD_BUCKETS = []
 API_UPLOAD_BUCKETS_PROTECTED = []
 # UIDs of authorized 'Admin' users
@@ -87,8 +82,6 @@ BI_RDS_BOA_ADVISING_ROLE = 'bi_boa_advising_role'
 BI_RDS_CE3_ADD_USERS = [0000000, 1111111, 2222222]
 BI_RDS_SCHEMA_BCOURSES_SERVICE_CD2 = 'bi_bcourses_service_cd2'
 BI_RDS_SCHEMA_BOA_ADVISING = 'bi_boa_advising'
-BI_RDS_TABLEAU_USER = 'Tableau Username'
-BI_RDS_URI_LA_REPORTS = 'postgresql://reports:reports@localhost:5432/reports'
 BI_READONLY_GROUP = 'dla_readonly_group'
 BI_REDSHIFT_LA_REPORTS_DBLINK_GROUP = 'la_reports_dblink_group'
 BI_REDSHIFT_SCHEMA_BCOURSES_SERVICE_CD2 = 'bi_bcourses_service_cd2'
@@ -108,11 +101,9 @@ CAL1CARD_PHOTO_API_URL = 'https://secreturl.berkeley.edu/photos'
 CAL1CARD_PHOTO_API_THROTTLE = 0.5
 CAL1CARD_PHOTO_API_TIMEOUT = 15
 
-CALENDLY_AUTH_TOKEN = 'some token'  # noqa: S105
 CALENDLY_BASE_API_URL = 'https://api.calendly.com'
 CALENDLY_FETCH_DAYS_AHEAD = 30
 CALENDLY_FETCH_DAYS_BEHIND = 3
-CALENDLY_ORGANIZATION_UUID = 'some organization UUID'
 CALENDLY_RETRY_IF_API_ERROR = False
 
 CANVAS_DATA_HOST = 'foo.instructure.com'
@@ -255,11 +246,6 @@ RDS_SCHEMA_SIS_INTERNAL = 'sis_data'
 RDS_SCHEMA_STUDENT = 'student'
 RDS_SCHEMA_TERMS = 'terms'
 
-REDSHIFT_DATABASE = 'database'
-REDSHIFT_HOST = 'redshift cluster'
-REDSHIFT_PASSWORD = 'password'  # noqa: S105
-REDSHIFT_PORT = 1234
-REDSHIFT_USER = 'username'
 
 REDSHIFT_IAM_ROLE = 'iam role'
 
@@ -317,7 +303,6 @@ REDSHIFT_SCHEMA_YCBM = 'External YCBM schema name'
 
 SISEDO_ZERO_COUNT_ACCEPTABLE = False
 
-SQLALCHEMY_DATABASE_URI = 'postgresql://nessie:nessie@localhost:5432/nessie'
 SQLALCHEMY_TRACK_MODIFICATIONS = False
 
 TEMPFILE_DIR = '/var/tmp'
@@ -332,8 +317,6 @@ WORKER_HOST = 'hard-working-nessie.berkeley.edu'
 WORKER_QUEUE_ENABLED = True
 WORKER_THREADS = 5
 
-YCBM_API_PASSWORD = 'some password'  # noqa: S105
-YCBM_API_USERNAME = 'some username'
-YCBM_BASE_URL = 'https://api.youcanbook.me/v1/some_account_id'
+YCBM_BASE_URL = 'https://api.youcanbook.me/v1/'
 YCBM_FETCH_DAYS_AHEAD = 7
 YCBM_FETCH_DAYS_BEHIND = 3

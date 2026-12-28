@@ -23,16 +23,22 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
+import json
 from datetime import datetime
+
+import boto3
+import moto
+import pytest
 
 from nessie.externals import ycbm_api
 from nessie.lib.mockingbird import MockResponse, register_mock
+from tests.util import override_config
 
 
 class TestYcbmApi:
     """YouCanBookMe API client."""
 
-    def test_bookings(self):
+    def test_bookings(self, app):  # noqa: ARG002
         """Returns course enrollments."""
         feed = ycbm_api.get_bookings_for_date(datetime.strptime('2021-06-04', '%Y-%m-%d'))
         assert feed
@@ -42,10 +48,91 @@ class TestYcbmApi:
         assert feed[1]['title'] == 'L&S Advising Appt:  Shirley Feeney/Andrew Squiggman'
         assert feed[1]['teamMember']['name'] == 'Shirley Feeney'
 
-    def test_server_error(self, caplog):
+    def test_server_error(self, app, caplog):  # noqa: ARG002
         """Logs unexpected server errors."""
         ycbm_error = MockResponse(500, {}, '{"message": "Internal server error."}')
         with register_mock(ycbm_api.get_authorized_response, ycbm_error):
             response = ycbm_api.get_bookings_for_date(datetime.strptime('2021-06-04', '%Y-%m-%d'))
             assert '500 Server Error' in caplog.text
             assert not response
+
+
+class TestYcbmSecret:
+    """Credentials and organization UUID come from Secrets Manager."""
+
+    SECRET = {'username': 'u', 'password': 'p', 'organization_uuid': 'org-123'}
+
+    def test_request_url_and_auth_from_secret(self, app, monkeypatch):  # noqa: ARG002
+        """Builds <base>/<organization_uuid>/bookings and sends the secret's credentials on every page."""
+        calls = []
+
+        class FakeResponse:
+            def __init__(self, page):
+                self.links = {'next': {'url': 'http://next-page'}} if page == 1 else {}
+
+            def json(self):
+                return [{'startsAt': '2021-06-04T09:00:00Z'}]
+
+        def fake_response(url, auth=None):
+            calls.append((url, auth.username, auth.password))
+            return FakeResponse(len(calls))
+
+        monkeypatch.setattr(ycbm_api, 'get_authorized_response', fake_response)
+        lookups = []
+        monkeypatch.setattr(ycbm_api.secrets_manager, 'get_secret', lambda secret_id: lookups.append(secret_id) or self.SECRET)
+        bookings = ycbm_api.get_bookings_for_date(datetime.strptime('2021-06-04', '%Y-%m-%d'))
+        assert len(bookings) == 2
+        assert calls[0][0].startswith('https://api.youcanbook.me/v1/org-123/bookings?')
+        assert calls[1][0] == 'http://next-page'
+        assert {(c[1], c[2]) for c in calls} == {('u', 'p')}
+        assert lookups == ['ycbm']
+
+    def test_base_url_tolerates_missing_trailing_slash(self, app, monkeypatch):
+        urls = []
+        monkeypatch.setattr(ycbm_api, 'get_authorized_response', lambda url, auth=None: urls.append(url))  # noqa: ARG005
+        with (
+            override_config(app, 'YCBM_BASE_URL', 'https://api.youcanbook.me/v1'),
+            override_config(app, 'SECRETS_OVERRIDES', {'ycbm': self.SECRET}),
+        ):
+            ycbm_api.get_bookings_for_date(datetime.strptime('2021-06-04', '%Y-%m-%d'))
+        assert urls[0].startswith('https://api.youcanbook.me/v1/org-123/bookings?')
+
+    def test_authorized_response_defaults_to_secret_auth(self, app, monkeypatch):
+        """Without explicit auth, get_authorized_response looks the credentials up itself."""
+        sent = []
+        real_request = ycbm_api.http.request
+
+        def spy(url, auth=None):
+            sent.append((auth.username, auth.password))
+            return real_request(url, auth=auth)
+
+        monkeypatch.setattr(ycbm_api.http, 'request', spy)
+        with override_config(app, 'SECRETS_OVERRIDES', {'ycbm': self.SECRET}):
+            assert ycbm_api.get_authorized_response('https://api.youcanbook.me/v1/org-123/bookings')
+        assert sent == [('u', 'p')]
+
+    def test_secret_fetched_from_secrets_manager(self, app, monkeypatch):
+        """With no override, reads nessie/<env>/ycbm."""
+        monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
+        with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws():
+            boto3.client('secretsmanager', region_name=app.config['LOCH_S3_REGION']).create_secret(
+                Name='nessie/qa/ycbm',
+                SecretString=json.dumps(self.SECRET),
+            )
+            assert ycbm_api.get_secret() == self.SECRET
+
+    @pytest.mark.parametrize('missing_key', [None, 'username', 'password', 'organization_uuid'])
+    def test_incomplete_secret_raises(self, app, missing_key):
+        secret = None if missing_key is None else {k: v for k, v in self.SECRET.items() if k != missing_key}
+        overrides = {} if secret is None else {'ycbm': secret}
+        with (
+            override_config(app, 'SECRETS_OVERRIDES', overrides),
+            moto.mock_aws(),
+            pytest.raises(RuntimeError, match='unavailable'),
+        ):
+            ycbm_api.get_secret()
+
+    def test_config_has_no_credentials_or_org(self, app):
+        assert 'YCBM_API_USERNAME' not in app.config
+        assert 'YCBM_API_PASSWORD' not in app.config
+        assert app.config['YCBM_BASE_URL'] == 'https://api.youcanbook.me/v1/'

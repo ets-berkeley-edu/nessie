@@ -64,8 +64,10 @@ def override_config(app, key, value):
     """Temporarily override an app config value."""
     old_value = app.config[key]
     app.config[key] = value
-    yield
-    app.config[key] = old_value
+    try:
+        yield
+    finally:
+        app.config[key] = old_value
 
 
 def assert_background_job_status(prefix):
@@ -79,8 +81,14 @@ def assert_background_job_status(prefix):
     assert background_job_status_results[0]['updated_at'] > background_job_status_results[0]['created_at']
 
 
-def credentials(app):
-    return app.config['API_USERNAME'], app.config['API_PASSWORD']
+def credentials(_app=None):
+    from nessie.lib import api_credentials
+    return api_credentials.get_api_credentials()
+
+
+def upload_key():
+    from nessie.lib import api_credentials
+    return api_credentials.get_upload_keys()[0]
 
 
 def post_basic_auth(client, path, credentials, data=None):
