@@ -33,7 +33,7 @@ from nessie.lib import redshift_secret
 from nessie.lib.util import resolve_sql_template_string
 from tests.util import override_config
 
-SECRET = {'database': 'nessie', 'host': 'rs.example.com', 'port': 5439, 'user': 'u1', 'password': 'pw1'}
+SECRET = {'dbname': 'nessie', 'host': 'rs.example.com', 'port': 5439, 'username': 'u1', 'password': 'pw1'}
 
 
 class TestRedshiftSecret:
@@ -62,9 +62,9 @@ class TestRedshiftSecret:
     @pytest.mark.parametrize('bad_secret', [
         None,
         {},
-        {**SECRET, 'database': ''},
+        {**SECRET, 'dbname': ''},
         {**SECRET, 'host': None},
-        {**SECRET, 'user': 7},
+        {**SECRET, 'username': 7},
         {**SECRET, 'password': ''},
         {**SECRET, 'port': 'five'},
         {**SECRET, 'port': True},
@@ -103,3 +103,28 @@ class TestRedshiftSecret:
         with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws():
             for module in (nessie.jobs.create_coe_schema, nessie.jobs.generate_asc_profiles, nessie.jobs.generate_merged_student_feeds):
                 importlib.reload(module)
+
+
+class TestAwsStandardStructure:
+    """The secret follows AWS's database secret structure, so that Secrets Manager rotation can be enabled on it."""
+
+    def test_extra_aws_keys_are_ignored(self, app):
+        secret = {**SECRET, 'engine': 'redshift', 'dbClusterIdentifier': 'nessie-cluster', 'masterarn': 'arn:aws:secretsmanager:x'}
+        with override_config(app, 'SECRETS_OVERRIDES', {'redshift': secret}):
+            assert redshift_secret.get_connection_settings() == {
+                'dbname': 'nessie',
+                'host': 'rs.example.com',
+                'port': 5439,
+                'user': 'u1',
+                'password': 'pw1',
+            }
+
+    def test_previous_key_names_are_not_accepted(self, app):
+        """A secret still using the old 'database' and 'user' names fails clearly, naming the standard keys."""
+        legacy = {'database': 'nessie', 'host': 'rs.example.com', 'port': 5439, 'user': 'u1', 'password': 'pw1'}
+        with override_config(app, 'SECRETS_OVERRIDES', {'redshift': legacy}), pytest.raises(RuntimeError) as error:
+            redshift_secret.get_connection_settings()
+        assert '"dbname" must be a non-empty string' in str(error.value)
+        assert '"username" must be a non-empty string' in str(error.value)
+        assert 'rs.example.com' not in str(error.value)
+

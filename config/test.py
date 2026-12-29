@@ -31,7 +31,7 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
-    'redshift': {'database': 'nessie_redshift_test', 'host': 'localhost', 'port': 5432, 'user': 'nessie', 'password': 'nessie'},
+    'redshift': {'dbname': 'nessie_redshift_test', 'host': 'localhost', 'port': 5432, 'username': 'nessie', 'password': 'nessie'},
     'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
     'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
     'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},

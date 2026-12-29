@@ -37,7 +37,7 @@ SECRET = {
     'password': 'p@ss',
     'host': 'bi.example.com',
     'port': 5432,
-    'database': 'reports',
+    'dbname': 'reports',
     'tableau_user': 'tableau_ro',
 }
 EXPECTED_URI = 'postgresql://reports:p%40ss@bi.example.com:5432/reports'

@@ -39,7 +39,7 @@ SECRET = {
     'password': 'pw',
     'host': 'bi.example.com',
     'port': 5432,
-    'database': 'reports',
+    'dbname': 'reports',
     'tableau_user': 'tableau_ro',
 }
 
@@ -71,7 +71,7 @@ class TestBiRdsSecret:
 
     def test_special_characters_survive_a_round_trip(self, app):
         """Reserved characters in credentials are percent-encoded, so the URI parses back to the original values."""
-        secret = {**SECRET, 'username': 'rep orts@x', 'password': 'p@ss:w/rd#?%&=+ \u00fc', 'database': 'rep/orts db'}
+        secret = {**SECRET, 'username': 'rep orts@x', 'password': 'p@ss:w/rd#?%&=+ \u00fc', 'dbname': 'rep/orts db'}
         parsed = psycopg2.extensions.parse_dsn(build_uri(app, secret))
         assert parsed == {
             'user': 'rep orts@x',
@@ -91,7 +91,7 @@ class TestBiRdsSecret:
         {},
         {**SECRET, 'username': ''},
         {**SECRET, 'password': None},
-        {**SECRET, 'database': 5},
+        {**SECRET, 'dbname': 5},
         {**SECRET, 'host': ''},
         {**SECRET, 'host': 'evil.example.com/x?sslmode=disable'},
         {**SECRET, 'host': 'user@evil.example.com'},
@@ -161,3 +161,19 @@ class TestTemplateResolution:
     def test_template_with_missing_secret_fails_clearly(self, app):
         with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws(), pytest.raises(RuntimeError, match='unavailable'):
             resolve_sql_template_string('TO {bi_rds_tableau_user}')
+
+
+class TestAwsStandardStructure:
+    """The secret follows AWS's database secret structure, so that Secrets Manager rotation can be enabled on it."""
+
+    def test_extra_aws_keys_are_ignored(self, app):
+        secret = {**SECRET, 'engine': 'postgres', 'dbInstanceIdentifier': 'la-reports', 'masterarn': 'arn:aws:secretsmanager:x'}
+        assert build_uri(app, secret) == 'postgresql://reports:pw@bi.example.com:5432/reports'
+
+    def test_previous_key_name_is_not_accepted(self, app):
+        """A secret still using the old 'database' name fails clearly, naming the standard key."""
+        legacy = {k: v for k, v in SECRET.items() if k != 'dbname'} | {'database': 'reports'}
+        with override_config(app, 'SECRETS_OVERRIDES', {'bi-rds-la-reports': legacy}), pytest.raises(RuntimeError) as error:
+            bi_rds_secret.get_la_reports_uri()
+        assert '"dbname" must be a non-empty string' in str(error.value)
+
