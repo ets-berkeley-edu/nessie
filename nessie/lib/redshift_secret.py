@@ -25,7 +25,12 @@ ENHANCEMENTS, OR MODIFICATIONS.
 
 from nessie.externals import secrets_manager
 
-"""Redshift connection settings, kept in Secrets Manager and shared by the Redshift client and by code that needs the database name."""
+"""Redshift connection settings, kept in Secrets Manager and shared by the Redshift client and by code that needs the database name.
+
+Connection settings use the key names of the standard AWS database secret structure (username, password, host, port, dbname, plus
+engine and the cluster or instance identifier, which Nessie ignores), so that Secrets Manager rotation can be enabled on these
+secrets later. Extra keys are allowed. See https://docs.aws.amazon.com/secretsmanager/latest/userguide/reference_secret_json_structure.html
+"""
 
 REDSHIFT_SECRET_ID = 'redshift'  # noqa: S105
 
@@ -38,16 +43,16 @@ def get_connection_settings():
     """Return psycopg2 connection arguments, or raise RuntimeError if the secret is missing or malformed."""
     secret = _get_secret()
     return {
-        'dbname': secret['database'],
+        'dbname': secret['dbname'],
         'host': secret['host'],
         'port': int(secret['port']),
-        'user': secret['user'],
+        'user': secret['username'],
         'password': secret['password'],
     }
 
 
 def get_database_name():
-    return _get_secret()['database']
+    return _get_secret()['dbname']
 
 
 def get_dblink_name():
@@ -61,7 +66,7 @@ def _get_secret():
     if not secret:
         problems.append('secret not found')
     else:
-        string_keys = ('database', 'host', 'user', 'password')
+        string_keys = ('dbname', 'host', 'username', 'password')
         problems += [f'"{key}" must be a non-empty string' for key in string_keys if not _non_empty_string(secret.get(key))]
         if not _valid_port(secret.get('port')):
             problems.append('"port" must be an integer')

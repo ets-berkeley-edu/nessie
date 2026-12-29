@@ -28,7 +28,13 @@ from urllib.parse import quote
 
 from nessie.externals import secrets_manager
 
-"""Connection URI for the BI Reports (LA Reports) RDS database, built at runtime from a Secrets Manager secret."""
+"""Connection URI for the BI Reports (LA Reports) RDS database, built at runtime from a Secrets Manager secret.
+
+Connection settings use the key names of the standard AWS database secret structure (username, password, host, port, dbname, plus
+engine and the cluster or instance identifier, which Nessie ignores), so that Secrets Manager rotation can be enabled on these
+secrets later. Extra keys are allowed. See https://docs.aws.amazon.com/secretsmanager/latest/userguide/reference_secret_json_structure.html
+The secret also holds tableau_user, a Nessie-specific extra.
+"""
 
 BI_RDS_LA_REPORTS_SECRET_ID = 'bi-rds-la-reports'  # noqa: S105
 
@@ -48,7 +54,7 @@ def get_la_reports_uri():
         host = f'[{host}]'
     username = quote(secret['username'], safe='')
     password = quote(secret['password'], safe='')
-    database = quote(secret['database'], safe='')
+    database = quote(secret['dbname'], safe='')
     return f"postgresql://{username}:{password}@{host}:{int(secret['port'])}/{database}"
 
 
@@ -64,7 +70,7 @@ def _get_secret(connection=False, tableau_user=False):
         problems.append('secret not found')
     else:
         if connection:
-            string_keys = ('username', 'password', 'host', 'database')
+            string_keys = ('username', 'password', 'host', 'dbname')
             problems += [f'"{key}" must be a non-empty string' for key in string_keys if not _non_empty_string(secret.get(key))]
             if _non_empty_string(secret.get('host')) and not HOST_PATTERN.match(secret['host']):
                 problems.append('"host" must be a hostname or IP address')

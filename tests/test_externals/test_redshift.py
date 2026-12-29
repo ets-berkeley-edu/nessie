@@ -94,7 +94,7 @@ class TestRedshift:
         assert result[0]['count'] == 7
 
 
-SECRET = {'database': 'db1', 'host': 'rs.example.com', 'port': 5439, 'user': 'u1', 'password': 'pw1'}
+SECRET = {'dbname': 'db1', 'host': 'rs.example.com', 'port': 5439, 'username': 'u1', 'password': 'pw1'}
 
 
 class TestRedshiftSecret:
