@@ -128,3 +128,25 @@ class TestAwsStandardStructure:
         assert '"username" must be a non-empty string' in str(error.value)
         assert 'rs.example.com' not in str(error.value)
 
+
+class TestTemplateResolution:
+    """Secret-backed template values are looked up only for templates that use them."""
+
+    def test_unrelated_template_never_touches_the_secret(self, app, monkeypatch):
+        lookups = []
+        monkeypatch.setattr(redshift_secret.secrets_manager, 'get_secret', lambda secret_id, **_kwargs: lookups.append(secret_id))
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            assert resolve_sql_template_string('SELECT 1 FROM {rds_schema_asc}.students') == 'SELECT 1 FROM asc_test.students'
+        assert 'redshift' not in lookups
+
+    def test_caller_supplied_value_wins_without_a_lookup(self, app, monkeypatch):
+        lookups = []
+        monkeypatch.setattr(redshift_secret.secrets_manager, 'get_secret', lambda secret_id, **_kwargs: lookups.append(secret_id))
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            assert resolve_sql_template_string('FROM {rds_dblink_to_redshift}', rds_dblink_to_redshift='given') == 'FROM given'
+        assert not lookups
+
+    def test_template_with_missing_secret_fails_clearly(self, app):
+        with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws(), pytest.raises(RuntimeError, match='unavailable'):
+            resolve_sql_template_string('FROM {rds_dblink_to_redshift}')
+

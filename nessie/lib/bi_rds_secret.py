@@ -33,7 +33,6 @@ from nessie.externals import secrets_manager
 Connection settings use the key names of the standard AWS database secret structure (username, password, host, port, dbname, plus
 engine and the cluster or instance identifier, which Nessie ignores), so that Secrets Manager rotation can be enabled on these
 secrets later. Extra keys are allowed. See https://docs.aws.amazon.com/secretsmanager/latest/userguide/reference_secret_json_structure.html
-The secret also holds tableau_user, a Nessie-specific extra.
 """
 
 BI_RDS_LA_REPORTS_SECRET_ID = 'bi-rds-la-reports'  # noqa: S105
@@ -42,13 +41,9 @@ BI_RDS_LA_REPORTS_SECRET_ID = 'bi-rds-la-reports'  # noqa: S105
 HOST_PATTERN = re.compile(r'^[A-Za-z0-9._:-]+$')
 
 
-# Unquoted SQL identifier: the Tableau user is interpolated into GRANT statements as-is.
-SQL_IDENTIFIER_PATTERN = re.compile(r'^[A-Za-z_][A-Za-z0-9_$]*$')
-
-
 def get_la_reports_uri():
     """Return a postgresql:// URI, or raise RuntimeError if the secret is missing or malformed. The URI contains the password."""
-    secret = _get_secret(connection=True)
+    secret = _get_secret()
     host = secret['host']
     if ':' in host:
         host = f'[{host}]'
@@ -58,28 +53,20 @@ def get_la_reports_uri():
     return f"postgresql://{username}:{password}@{host}:{int(secret['port'])}/{database}"
 
 
-def get_tableau_user():
-    """Return the name of the database role to which BI schemas are granted access for Tableau."""
-    return _get_secret(tableau_user=True)['tableau_user']
-
-
-def _get_secret(connection=False, tableau_user=False):
+def _get_secret():
     secret = secrets_manager.get_secret(BI_RDS_LA_REPORTS_SECRET_ID)
     problems = []
     if not secret:
         problems.append('secret not found')
     else:
-        if connection:
-            string_keys = ('username', 'password', 'host', 'dbname')
-            problems += [f'"{key}" must be a non-empty string' for key in string_keys if not _non_empty_string(secret.get(key))]
-            if _non_empty_string(secret.get('host')) and not HOST_PATTERN.match(secret['host']):
-                problems.append('"host" must be a hostname or IP address')
-            if not _valid_port(secret.get('port')):
-                problems.append('"port" must be an integer')
-        if tableau_user and not (_non_empty_string(secret.get('tableau_user')) and SQL_IDENTIFIER_PATTERN.match(secret['tableau_user'])):
-            problems.append('"tableau_user" must be an unquoted SQL identifier (letters, digits, underscore, dollar sign)')
+        string_keys = ('username', 'password', 'host', 'dbname')
+        problems += [f'"{key}" must be a non-empty string' for key in string_keys if not _non_empty_string(secret.get(key))]
+        if _non_empty_string(secret.get('host')) and not HOST_PATTERN.match(secret['host']):
+            problems.append('"host" must be a hostname or IP address')
+        if not _valid_port(secret.get('port')):
+            problems.append('"port" must be an integer')
     if problems:
-        raise RuntimeError(f'BI RDS settings unavailable (secret id {BI_RDS_LA_REPORTS_SECRET_ID}): {"; ".join(problems)}')
+        raise RuntimeError(f'BI RDS connection settings unavailable (secret id {BI_RDS_LA_REPORTS_SECRET_ID}): {"; ".join(problems)}')
     return secret
 
 
