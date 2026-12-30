@@ -39,7 +39,6 @@ PUBLIC_CONFIGS = [
     'CALENDLY_BASE_API_URL',
     'CALENDLY_FETCH_DAYS_AHEAD',
     'CALENDLY_FETCH_DAYS_BEHIND',
-    'CANVAS_DATA_HOST',
     'CAS_SERVER',
     'CURRENT_TERM',
     'EARLIEST_ACADEMIC_HISTORY_TERM_ID',
@@ -67,6 +66,7 @@ SECRET_DISPLAY_FIELDS = [
     ('asc-athletes-api', 'url', 'ASC_ATHLETES_API_URL'),
     ('cal1card-photo-api', 'url', 'CAL1CARD_PHOTO_API_URL'),
     ('canvas-http', 'url', 'CANVAS_HTTP_URL'),
+    ('canvas-data-api', 'host', 'CANVAS_DATA_HOST'),
 ]
 SECRET_DISPLAY_CACHE_SECONDS = 300
 

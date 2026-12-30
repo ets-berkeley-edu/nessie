@@ -37,7 +37,7 @@ SECRETS_OVERRIDES = {
     'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
     'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
     'asc-athletes-api': {'api_key': 'test-key', 'url': 'https://secreturl.berkeley.edu/intensives.php'},
-    'canvas-data-api': {'api_key': 'test-key', 'api_secret': 'test-secret'},
+    'canvas-data-api': {'host': 'foo.instructure.com', 'api_key': 'test-key', 'api_secret': 'test-secret'},
     'canvas-http': {'url': 'https://wottsamatta.instructure.com', 'account_id': 1, 'tokens': ['test-token-1', 'test-token-2']},
     'cal1card-photo-api': {'url': 'https://secreturl.berkeley.edu/photos', 'username': 'test-user', 'password': 'test-password'},
 }

@@ -26,10 +26,9 @@ ENHANCEMENTS, OR MODIFICATIONS.
 import base64
 import hashlib
 import hmac
+import re
 from datetime import datetime
 from urllib.parse import urlparse, urlunparse
-
-from flask import current_app as app
 
 from nessie.externals import secrets_manager
 from nessie.lib import http
@@ -39,37 +38,52 @@ from nessie.lib.mockingbird import fixture
 
 CANVAS_DATA_API_SECRET_ID = 'canvas-data-api'  # noqa: S105
 
+# A plain DNS hostname: no scheme, port, path or credentials, so it can only ever name the host of an https URL.
+HOSTNAME_PATTERN = re.compile(r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$')
+
 
 @fixture('canvas_data_file_sync')
 def get_snapshots(mock=None):
-    url = build_url('account/self/file/sync')
+    settings = get_settings()
+    url = build_url('account/self/file/sync', settings['host'])
     with mock(url):
-        response = request(url)
+        response = request(url, settings)
         if response:
             return response.json()
 
 
 @fixture('canvas_data_schema_latest')
 def get_canvas_data_schema(mock=None):
-    url = build_url('schema/latest')
+    settings = get_settings()
+    url = build_url('schema/latest', settings['host'])
     with mock(url):
-        response = request(url)
+        response = request(url, settings)
         if response:
             return response.json()
 
 
-def get_api_credentials():
+def get_settings():
+    """Return the secret's host, api_key and api_secret, or raise RuntimeError if it is missing or malformed. Messages never include values."""
     secret = secrets_manager.get_secret(CANVAS_DATA_API_SECRET_ID)
-    if not secret or not secret.get('api_key') or not secret.get('api_secret'):
-        raise RuntimeError(f'Canvas Data API credentials unavailable (secret id {CANVAS_DATA_API_SECRET_ID}, keys "api_key" and "api_secret")')
-    return secret['api_key'], secret['api_secret']
+    problems = []
+    if not secret:
+        problems.append('secret not found')
+    else:
+        credential_keys = ('api_key', 'api_secret')
+        problems += [f'"{key}" must be a non-empty string' for key in credential_keys if not (isinstance(secret.get(key), str) and secret[key])]
+        host = secret.get('host')
+        if not (isinstance(host, str) and HOSTNAME_PATTERN.match(host)):
+            problems.append('"host" must be a hostname, without a scheme, port or path')
+    if problems:
+        raise RuntimeError(f'Canvas Data API settings unavailable (secret id {CANVAS_DATA_API_SECRET_ID}): {"; ".join(problems)}')
+    return {key: secret[key] for key in ('host', 'api_key', 'api_secret')}
 
 
-def request(url):
-    api_key, api_secret = get_api_credentials()
+def request(url, settings=None):
+    settings = settings or get_settings()
     timestamp = datetime.utcnow().isoformat()[:-3] + 'Z'
-    signature = generate_hmac_signature(url, timestamp, api_secret)
-    authorization = 'HMACAuth ' + api_key + ':' + signature
+    signature = generate_hmac_signature(url, timestamp, settings['api_secret'])
+    authorization = 'HMACAuth ' + settings['api_key'] + ':' + signature
     headers = {
         'Authorization': authorization,
         'Date': timestamp,
@@ -77,8 +91,8 @@ def request(url):
     return http.request(url, headers=headers)
 
 
-def build_url(path):
-    return urlunparse(['https', app.config['CANVAS_DATA_HOST'], f'/api/{path}', '', '', ''])
+def build_url(path, host=None):
+    return urlunparse(['https', host or get_settings()['host'], f'/api/{path}', '', '', ''])
 
 
 def generate_hmac_signature(url, timestamp, secret, method='GET', content_type='', content_md5=''):

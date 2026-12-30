@@ -77,6 +77,7 @@ class TestConfigDisplayValues:
         'asc-athletes-api': {'api_key': 'asc-key-sentinel', 'url': 'https://asc.example.com/feed.php'},
         'cal1card-photo-api': {'url': 'https://photos.example.com', 'username': 'u-sentinel', 'password': 'p-sentinel'},
         'canvas-http': {'url': 'https://canvas.example.com', 'account_id': 7, 'tokens': ['token-sentinel']},
+        'canvas-data-api': {'host': 'canvas-data.example.com', 'api_key': 'dapi-key-sentinel', 'api_secret': 'dapi-secret-sentinel'},
     }
 
     def test_signed_in_user_sees_urls_and_nothing_else_from_the_secrets(self, app, client):
@@ -86,8 +87,11 @@ class TestConfigDisplayValues:
         assert response.json['ascAthletesApiUrl'] == 'https://asc.example.com/feed.php'
         assert response.json['cal1cardPhotoApiUrl'] == 'https://photos.example.com'
         assert response.json['canvasHttpUrl'] == 'https://canvas.example.com'
+        assert response.json['canvasDataHost'] == 'canvas-data.example.com'
         body = response.get_data(as_text=True)
-        for sentinel in ('asc-key-sentinel', 'u-sentinel', 'p-sentinel', 'token-sentinel', 'apiKey', 'password', 'username', 'tokens', 'accountId'):
+        secret_values = ('asc-key-sentinel', 'u-sentinel', 'p-sentinel', 'token-sentinel', 'dapi-key-sentinel', 'dapi-secret-sentinel')
+        secret_field_names = ('apiKey', 'apiSecret', 'password', 'username', 'tokens', 'accountId')
+        for sentinel in secret_values + secret_field_names:
             assert sentinel not in body
 
     def test_anonymous_caller_gets_neither_url_nor_a_secret_lookup(self, app, client, monkeypatch):
@@ -101,6 +105,7 @@ class TestConfigDisplayValues:
         assert 'ascAthletesApiUrl' not in response.json
         assert 'cal1cardPhotoApiUrl' not in response.json
         assert 'canvasHttpUrl' not in response.json
+        assert 'canvasDataHost' not in response.json
 
     def test_missing_secret_shows_null_and_does_not_fail(self, app, client):
         login(client)
@@ -138,4 +143,4 @@ class TestConfigDisplayValues:
         monkeypatch.setattr(secrets_manager, 'get_secret', record)
         login(client)
         client.get('/api/config')
-        assert calls == [('asc-athletes-api', 300), ('cal1card-photo-api', 300), ('canvas-http', 300)]
+        assert calls == [('asc-athletes-api', 300), ('cal1card-photo-api', 300), ('canvas-http', 300), ('canvas-data-api', 300)]
