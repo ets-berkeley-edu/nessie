@@ -32,28 +32,43 @@ import pytest
 from nessie.externals import calnet
 from tests.util import override_config
 
+SETTINGS = {'host': 'ldap.example.com', 'bind': 'uid=nessie,ou=applications,dc=example,dc=edu', 'password': 'from-secret'}
 
-class TestCalnetCredentials:
 
-    def test_password_from_secret(self, app):
-        with override_config(app, 'SECRETS_OVERRIDES', {'ldap': {'password': 'from-secret'}}):
-            assert calnet.Client(app).password == 'from-secret'  # noqa: S105
-            assert calnet.MockClient(app).password == 'from-secret'  # noqa: S105
+class TestCalnetSettings:
+    """LDAP host, bind DN and password all come from the 'ldap' secret."""
 
-    def test_password_fetched_from_secrets_manager(self, app, monkeypatch):
+    def test_settings_from_secret_for_both_clients(self, app):
+        with override_config(app, 'SECRETS_OVERRIDES', {'ldap': SETTINGS}):
+            for client in (calnet.Client(app), calnet.MockClient(app)):
+                assert (client.host, client.bind, client.password) == (SETTINGS['host'], SETTINGS['bind'], SETTINGS['password'])
+
+    def test_settings_fetched_from_secrets_manager(self, app, monkeypatch):
         """With no override, reads nessie/<env>/ldap."""
         monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
         with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws():
             boto3.client('secretsmanager', region_name=app.config['LOCH_S3_REGION']).create_secret(
                 Name='nessie/qa/ldap',
-                SecretString=json.dumps({'password': 'qa-pass'}),
+                SecretString=json.dumps(SETTINGS),
             )
-            assert calnet.Client(app).password == 'qa-pass'  # noqa: S105
+            client = calnet.Client(app)
+        assert (client.host, client.bind, client.password) == (SETTINGS['host'], SETTINGS['bind'], SETTINGS['password'])
 
     def test_missing_secret_raises(self, app, monkeypatch):
         monkeypatch.setenv('NESSIE_SECRETS_ENV', 'qa')
         with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws(), pytest.raises(RuntimeError, match='unavailable'):
             calnet.Client(app)
 
-    def test_password_not_in_config(self, app):
-        assert 'LDAP_PASSWORD' not in app.config
+    @pytest.mark.parametrize('bad_key', ['host', 'bind', 'password'])
+    @pytest.mark.parametrize('bad_value', [None, '', 7])
+    def test_incomplete_secret_names_the_key_not_the_values(self, app, bad_key, bad_value):
+        secret = {**SETTINGS, bad_key: bad_value}
+        with override_config(app, 'SECRETS_OVERRIDES', {'ldap': secret}), pytest.raises(RuntimeError) as error:
+            calnet.MockClient(app)
+        assert bad_key in str(error.value)
+        assert 'ldap.example.com' not in str(error.value)
+        assert 'from-secret' not in str(error.value)
+
+    def test_not_in_config(self, app):
+        for key in ('LDAP_HOST', 'LDAP_BIND', 'LDAP_PASSWORD'):
+            assert key not in app.config

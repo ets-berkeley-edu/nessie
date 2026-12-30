@@ -157,8 +157,6 @@ JOB_BI_GRANT_READONLY_ACCESS = {}
 JOB_BI_REFRESH_BCOURSES_SERVICE_CD2 = {}
 JOB_BI_REFRESH_BOA_ADVISING = {}
 
-LDAP_HOST = 'ldap-test.berkeley.edu'
-LDAP_BIND = 'mybind'
 
 # Loch EDX configs
 LOCH_EDX_NESSIE_ENV = 'deployment env'
