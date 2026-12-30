@@ -54,7 +54,6 @@ PUBLIC_CONFIGS = [
     'NESSIE_ENV',
     'WORKER_QUEUE_ENABLED',
     'WORKER_THREADS',
-    'YCBM_BASE_URL',
     'YCBM_FETCH_DAYS_AHEAD',
     'YCBM_FETCH_DAYS_BEHIND',
 ]
@@ -67,6 +66,7 @@ SECRET_DISPLAY_FIELDS = [
     ('cal1card-photo-api', 'url', 'CAL1CARD_PHOTO_API_URL'),
     ('canvas-http', 'url', 'CANVAS_HTTP_URL'),
     ('canvas-data-api', 'host', 'CANVAS_DATA_HOST'),
+    ('ycbm', 'base_url', 'YCBM_BASE_URL'),
 ]
 SECRET_DISPLAY_CACHE_SECONDS = 300
 

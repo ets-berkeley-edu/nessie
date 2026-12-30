@@ -60,7 +60,7 @@ class TestYcbmApi:
 class TestYcbmSecret:
     """Credentials and organization UUID come from Secrets Manager."""
 
-    SECRET = {'username': 'u', 'password': 'p', 'organization_uuid': 'org-123'}
+    SECRET = {'base_url': 'https://api.youcanbook.me/v1/', 'username': 'u', 'password': 'p', 'organization_uuid': 'org-123'}
 
     def test_request_url_and_auth_from_secret(self, app, monkeypatch):  # noqa: ARG002
         """Builds <base>/<organization_uuid>/bookings and sends the secret's credentials on every page."""
@@ -90,10 +90,8 @@ class TestYcbmSecret:
     def test_base_url_tolerates_missing_trailing_slash(self, app, monkeypatch):
         urls = []
         monkeypatch.setattr(ycbm_api, 'get_authorized_response', lambda url, auth=None: urls.append(url))  # noqa: ARG005
-        with (
-            override_config(app, 'YCBM_BASE_URL', 'https://api.youcanbook.me/v1'),
-            override_config(app, 'SECRETS_OVERRIDES', {'ycbm': self.SECRET}),
-        ):
+        secret = {**self.SECRET, 'base_url': 'https://api.youcanbook.me/v1'}
+        with override_config(app, 'SECRETS_OVERRIDES', {'ycbm': secret}):
             ycbm_api.get_bookings_for_date(datetime.strptime('2021-06-04', '%Y-%m-%d'))
         assert urls[0].startswith('https://api.youcanbook.me/v1/org-123/bookings?')
 
@@ -121,18 +119,51 @@ class TestYcbmSecret:
             )
             assert ycbm_api.get_secret() == self.SECRET
 
-    @pytest.mark.parametrize('missing_key', [None, 'username', 'password', 'organization_uuid'])
-    def test_incomplete_secret_raises(self, app, missing_key):
-        secret = None if missing_key is None else {k: v for k, v in self.SECRET.items() if k != missing_key}
-        overrides = {} if secret is None else {'ycbm': secret}
+    def test_requests_go_to_the_base_url_in_the_secret(self, app, monkeypatch):
+        urls = []
+        monkeypatch.setattr(ycbm_api, 'get_authorized_response', lambda url, auth=None: urls.append(url))  # noqa: ARG005
+        secret = {**self.SECRET, 'base_url': 'https://ycbm.example.com/api/v2/'}
+        with override_config(app, 'SECRETS_OVERRIDES', {'ycbm': secret}):
+            ycbm_api.get_bookings_for_date(datetime.strptime('2021-06-04', '%Y-%m-%d'))
+        assert urls[0].startswith('https://ycbm.example.com/api/v2/org-123/bookings?')
+
+    @pytest.mark.parametrize('bad', [
+        None,
+        {'base_url': None},
+        {'base_url': ''},
+        {'base_url': 'http://api.youcanbook.me/v1/'},
+        {'base_url': 'https://user:pw@api.youcanbook.me/v1/'},
+        {'base_url': ' https://api.youcanbook.me/v1/'},
+        {'username': ''},
+        {'password': None},
+        {'organization_uuid': ''},
+        {'organization_uuid': 'org/../evil'},
+        {'organization_uuid': 'org?x=1'},
+        {'organization_uuid': 'org#frag'},
+        {'organization_uuid': 'org 123'},
+        {'organization_uuid': 123},
+    ])
+    def test_unusable_secret_raises_without_leaking_values(self, app, bad):
+        overrides = {} if bad is None else {'ycbm': {**self.SECRET, **bad}}
         with (
             override_config(app, 'SECRETS_OVERRIDES', overrides),
             moto.mock_aws(),
-            pytest.raises(RuntimeError, match='unavailable'),
+            pytest.raises(RuntimeError, match='unavailable') as error,
         ):
             ycbm_api.get_secret()
+        assert 'api.youcanbook.me' not in str(error.value)
+        assert 'org-123' not in str(error.value)
 
-    def test_config_has_no_credentials_or_org(self, app):
-        assert 'YCBM_API_USERNAME' not in app.config
-        assert 'YCBM_API_PASSWORD' not in app.config
-        assert app.config['YCBM_BASE_URL'] == 'https://api.youcanbook.me/v1/'
+    def test_empty_secret_raises(self, app):
+        with override_config(app, 'SECRETS_OVERRIDES', {'ycbm': {}}), moto.mock_aws(), pytest.raises(RuntimeError, match='unavailable'):
+            ycbm_api.get_secret()
+
+    @pytest.mark.parametrize('missing_key', ['base_url', 'username', 'password', 'organization_uuid'])
+    def test_each_missing_key_is_named(self, app, missing_key):
+        secret = {k: v for k, v in self.SECRET.items() if k != missing_key}
+        with override_config(app, 'SECRETS_OVERRIDES', {'ycbm': secret}), pytest.raises(RuntimeError, match=missing_key):
+            ycbm_api.get_secret()
+
+    def test_nothing_about_the_account_is_in_config(self, app):
+        for key in ('YCBM_API_USERNAME', 'YCBM_API_PASSWORD', 'YCBM_BASE_URL'):
+            assert key not in app.config
