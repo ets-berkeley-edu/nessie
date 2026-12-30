@@ -34,9 +34,9 @@
 ----------------------------------------------------------------------------------------------------
 
 CREATE SCHEMA IF NOT EXISTS {bi_rds_schema_boa_advising};
-GRANT USAGE ON SCHEMA {bi_rds_schema_boa_advising} TO {bi_rds_tableau_user}, {bi_rds_boa_advising_role};
+GRANT USAGE ON SCHEMA {bi_rds_schema_boa_advising} TO {bi_rds_boa_advising_role};
 ALTER DEFAULT PRIVILEGES IN SCHEMA {bi_rds_schema_boa_advising}
-  GRANT SELECT ON TABLES TO {bi_rds_tableau_user}, {bi_rds_boa_advising_role};
+  GRANT SELECT ON TABLES TO {bi_rds_boa_advising_role};
 
 
 ----------------------------------------------------------------------------------------------------

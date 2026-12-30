@@ -38,7 +38,6 @@ SECRET = {
     'host': 'bi.example.com',
     'port': 5432,
     'dbname': 'reports',
-    'tableau_user': 'tableau_ro',
 }
 EXPECTED_URI = 'postgresql://reports:p%40ss@bi.example.com:5432/reports'
 
@@ -64,17 +63,23 @@ class TestBiRefreshSchemas:
     def test_bcourses_service_cd2(self, rds_calls):
         BiRefreshBcoursesServiceCd2Schemas().run()
         assert [uri for _, uri in rds_calls] == [EXPECTED_URI]
-        # The Tableau role is granted access by name, and the name comes from the secret.
-        assert 'TO tableau_ro' in rds_calls[0][0]
+        # Tableau connects with this same login, so there is no separate role to grant access to.
+        assert 'tableau' not in rds_calls[0][0].lower()
+        assert 'GRANT USAGE' not in rds_calls[0][0]
 
     def test_bcourses_usage(self, rds_calls):
         RefreshBiBcoursesUsageSchemas().run()
         assert [uri for _, uri in rds_calls] == [EXPECTED_URI]
 
-    def test_boa_advising(self, rds_calls):
+    def test_boa_advising(self, app, rds_calls):
         BiRefreshBoaAdvisingSchemas().create_schema()
         assert [uri for _, uri in rds_calls] == [EXPECTED_URI]
-        assert 'TO tableau_ro, ' in rds_calls[0][0]
+        sql = rds_calls[0][0]
+        assert 'tableau' not in sql.lower()
+        # The BOA advising role is still granted access, and it is the only grantee.
+        role = app.config['BI_RDS_BOA_ADVISING_ROLE']
+        assert f'GRANT USAGE ON SCHEMA {app.config["BI_RDS_SCHEMA_BOA_ADVISING"]} TO {role};' in sql
+        assert f'GRANT SELECT ON TABLES TO {role};' in sql
 
     def test_missing_secret_fails_the_job_before_touching_the_database(self, app, monkeypatch):
         calls = []

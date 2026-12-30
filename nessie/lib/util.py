@@ -34,13 +34,12 @@ from dateutil.rrule import DAILY, rrule
 from flask import current_app as app
 
 from nessie.externals.s3 import get_subfolders_with_prefix
-from nessie.lib import bi_rds_secret, redshift_secret
+from nessie.lib import redshift_secret
 from nessie.lib.berkeley import current_term_id, earliest_term_id
 
 """Generic utilities."""
 
 SECRET_TEMPLATE_VALUES = {
-    'bi_rds_tableau_user': bi_rds_secret.get_tableau_user,
     'rds_dblink_to_redshift': redshift_secret.get_dblink_name,
 }
 

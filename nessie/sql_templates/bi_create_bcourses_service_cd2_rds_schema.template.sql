@@ -34,9 +34,6 @@
 ----------------------------------------------------------------------------------------------------
 
 CREATE SCHEMA IF NOT EXISTS {bi_rds_schema_bcourses_service_cd2};
-GRANT USAGE ON SCHEMA {bi_rds_schema_bcourses_service_cd2} TO {bi_rds_tableau_user};
-ALTER DEFAULT PRIVILEGES IN SCHEMA {bi_rds_schema_bcourses_service_cd2}
-  GRANT SELECT ON TABLES TO {bi_rds_tableau_user};
 
 
 ----------------------------------------------------------------------------------------------------
