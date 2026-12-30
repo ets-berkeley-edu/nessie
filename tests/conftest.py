@@ -26,6 +26,7 @@ ENHANCEMENTS, OR MODIFICATIONS.
 import os
 
 import pytest
+from flask import g, has_app_context
 
 # Test environment defaults to 'test' unless 'testext' is explicitly specified. This must happen before nessie.factory
 # is imported: @fixture and @mocking register mock responses at import time, and only if NESSIE_ENV already supports mocks.
@@ -44,6 +45,14 @@ import nessie.factory
 def _isolate_secrets_env(monkeypatch):
     """Keep a developer's shell setting from changing which Secrets Manager environment tests infer."""
     monkeypatch.delenv('NESSIE_SECRETS_ENV', raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_cache():
+    """Forget the user Flask-Login cached on flask.g, since the test session shares one app context across tests."""
+    yield
+    if has_app_context():
+        g.pop('_login_user', None)
 
 
 @pytest.fixture(autouse=True)

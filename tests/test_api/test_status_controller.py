@@ -23,7 +23,10 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
-from tests.util import override_config
+import moto
+
+from nessie.externals import secrets_manager
+from tests.util import login, override_config
 
 
 class TestStatusController:
@@ -38,14 +41,18 @@ class TestStatusController:
         assert api_json['jobSchedulingEnabled'] is True
         assert api_json['nessieEnv'] == 'test'
 
-    def test_config_reports_url_but_no_secrets(self, app, client):
-        """Exposes the Cal1Card URL and none of the secret values or config names."""
-        secret = {'username': 'u-sentinel', 'password': 'p-sentinel'}
+    def test_config_no_longer_reports_asc_athletes_api_url(self, client):
+        """The ASC API URL lives in a secret, so this unauthenticated endpoint no longer serves it."""
+        assert 'ascAthletesApiUrl' not in client.get('/api/config').json
+
+    def test_config_exposes_no_cal1card_values(self, app, client):
+        """The Cal1Card URL, username and password all live in a secret and none of them appears in the public config."""
+        secret = {'url': 'https://url-sentinel.example.com', 'username': 'u-sentinel', 'password': 'p-sentinel'}
         with override_config(app, 'SECRETS_OVERRIDES', {'cal1card-photo-api': secret}):
             response = client.get('/api/config')
-        assert response.json['cal1cardPhotoApiUrl'] == app.config['CAL1CARD_PHOTO_API_URL']
+        assert 'cal1cardPhotoApiUrl' not in response.json
         body = response.get_data(as_text=True)
-        for sentinel in ('u-sentinel', 'p-sentinel', 'secretsOverrides', 'cal1cardPhotoApiUsername', 'cal1cardPhotoApiPassword'):
+        for sentinel in ('url-sentinel', 'u-sentinel', 'p-sentinel', 'secretsOverrides', 'cal1cardPhotoApiUsername', 'cal1cardPhotoApiPassword'):
             assert sentinel not in body
 
     def test_ping(self, client):
@@ -61,3 +68,71 @@ class TestStatusController:
         response = client.get('/api/version')
         assert response.status_code == 200
         assert response.json['version']
+
+
+class TestConfigDisplayValues:
+    """Secret-backed URLs appear on /api/config for signed-in users only."""
+
+    SECRETS = {
+        'asc-athletes-api': {'api_key': 'asc-key-sentinel', 'url': 'https://asc.example.com/feed.php'},
+        'cal1card-photo-api': {'url': 'https://photos.example.com', 'username': 'u-sentinel', 'password': 'p-sentinel'},
+    }
+
+    def test_signed_in_user_sees_urls_and_nothing_else_from_the_secrets(self, app, client):
+        login(client)
+        with override_config(app, 'SECRETS_OVERRIDES', self.SECRETS):
+            response = client.get('/api/config')
+        assert response.json['ascAthletesApiUrl'] == 'https://asc.example.com/feed.php'
+        assert response.json['cal1cardPhotoApiUrl'] == 'https://photos.example.com'
+        body = response.get_data(as_text=True)
+        for sentinel in ('asc-key-sentinel', 'u-sentinel', 'p-sentinel', 'apiKey', 'password', 'username'):
+            assert sentinel not in body
+
+    def test_anonymous_caller_gets_neither_url_nor_a_secret_lookup(self, app, client, monkeypatch):
+        def fail(*_args, **_kwargs):
+            raise AssertionError('secrets must not be read for an anonymous request')
+
+        monkeypatch.setattr(secrets_manager, 'get_secret', fail)
+        with override_config(app, 'SECRETS_OVERRIDES', self.SECRETS):
+            response = client.get('/api/config')
+        assert response.status_code == 200
+        assert 'ascAthletesApiUrl' not in response.json
+        assert 'cal1cardPhotoApiUrl' not in response.json
+
+    def test_missing_secret_shows_null_and_does_not_fail(self, app, client):
+        login(client)
+        with override_config(app, 'SECRETS_OVERRIDES', {}), moto.mock_aws():
+            response = client.get('/api/config')
+        assert response.status_code == 200
+        assert response.json['ascAthletesApiUrl'] is None
+        assert response.json['cal1cardPhotoApiUrl'] is None
+
+    def test_unexpected_lookup_failure_does_not_fail_the_endpoint(self, client, monkeypatch):
+        def explode(*_args, **_kwargs):
+            raise RuntimeError('boom')
+
+        monkeypatch.setattr(secrets_manager, 'get_secret', explode)
+        login(client)
+        response = client.get('/api/config')
+        assert response.status_code == 200
+        assert response.json['ascAthletesApiUrl'] is None
+        assert response.json['jobSchedulingEnabled'] is True
+
+    def test_non_string_value_is_not_displayed(self, app, client):
+        login(client)
+        secrets = {**self.SECRETS, 'asc-athletes-api': {'api_key': 'k', 'url': {'nested': 'value'}}}
+        with override_config(app, 'SECRETS_OVERRIDES', secrets):
+            response = client.get('/api/config')
+        assert response.json['ascAthletesApiUrl'] is None
+
+    def test_lookups_are_cached(self, client, monkeypatch):
+        calls = []
+
+        def record(secret_id, cache_seconds=0):
+            calls.append((secret_id, cache_seconds))
+            return {'url': 'https://x.example.com'}
+
+        monkeypatch.setattr(secrets_manager, 'get_secret', record)
+        login(client)
+        client.get('/api/config')
+        assert calls == [('asc-athletes-api', 300), ('cal1card-photo-api', 300)]

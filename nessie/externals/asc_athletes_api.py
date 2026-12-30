@@ -30,6 +30,7 @@ from flask import current_app as app
 from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
+from nessie.lib.url_validation import is_secure_api_url
 
 ASC_ATHLETES_API_SECRET_ID = 'asc-athletes-api'  # noqa: S105
 
@@ -55,19 +56,29 @@ def get_asc_academic_year():
 
 @fixture('asc_athletes')
 def _get_asc_feed_response(mock=None):
-    url = http.build_url(app.config['ASC_ATHLETES_API_URL'], {'AcadYr': get_asc_academic_year()})
+    api_url, api_key = _get_settings()
+    url = http.build_url(api_url, {'AcadYr': get_asc_academic_year()})
     with mock(url):
         headers = {
             'Accept': 'application/json',
         }
         auth_params = {
-            'ETSkey': _get_api_key(),
+            'ETSkey': api_key,
         }
         return http.request(url, headers, auth_params=auth_params)
 
 
-def _get_api_key():
+def _get_settings():
+    """Return (url, api_key) from the secret, or raise RuntimeError if it is missing or malformed. Messages never include values."""
     secret = secrets_manager.get_secret(ASC_ATHLETES_API_SECRET_ID)
-    if not secret or not secret.get('api_key'):
-        raise RuntimeError(f'ASC Athletes API key unavailable (secret id {ASC_ATHLETES_API_SECRET_ID}, key "api_key")')
-    return secret['api_key']
+    problems = []
+    if not secret:
+        problems.append('secret not found')
+    else:
+        if not (isinstance(secret.get('api_key'), str) and secret['api_key']):
+            problems.append('"api_key" must be a non-empty string')
+        if not is_secure_api_url(secret.get('url')):
+            problems.append('"url" must be an https URL (http only for a local mock server) with no embedded credentials')
+    if problems:
+        raise RuntimeError(f'ASC Athletes API settings unavailable (secret id {ASC_ATHLETES_API_SECRET_ID}): {"; ".join(problems)}')
+    return secret['url'], secret['api_key']

@@ -36,10 +36,10 @@ SECRETS_OVERRIDES = {
     'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
     'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
     'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
-    'asc-athletes-api': {'api_key': 'test-key'},
+    'asc-athletes-api': {'api_key': 'test-key', 'url': 'https://secreturl.berkeley.edu/intensives.php'},
     'canvas-data-api': {'api_key': 'test-key', 'api_secret': 'test-secret'},
     'canvas-http': {'tokens': ['test-token-1', 'test-token-2']},
-    'cal1card-photo-api': {'username': 'test-user', 'password': 'test-password'},
+    'cal1card-photo-api': {'url': 'https://secreturl.berkeley.edu/photos', 'username': 'test-user', 'password': 'test-password'},
 }
 
 API_UPLOAD_BUCKETS = ['mock-bucket', 'mock-bucket-2']

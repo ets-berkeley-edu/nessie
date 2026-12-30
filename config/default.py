@@ -66,7 +66,6 @@ AWS_S3_SESSION_DURATION = 3600
 # Ignored in prod.
 SECRETS_OVERRIDES = {}
 
-ASC_ATHLETES_API_URL = 'https://secreturl.berkeley.edu/intensives.php'
 # We cut over on this day of the year, on or about August 1.
 ASC_ACAD_YR_CUTOVER = 214
 
@@ -90,7 +89,6 @@ BOAC_REFRESHERS = [
     },
 ]
 
-CAL1CARD_PHOTO_API_URL = 'https://secreturl.berkeley.edu/photos'
 CAL1CARD_PHOTO_API_THROTTLE = 0.5
 CAL1CARD_PHOTO_API_TIMEOUT = 15
 
