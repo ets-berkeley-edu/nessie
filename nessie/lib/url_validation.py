@@ -23,11 +23,15 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
+import re
 from urllib.parse import urlparse
 
 """Validation of API URLs that come from Secrets Manager."""
 
 LOCAL_HOSTS = ('localhost', '127.0.0.1', '::1')
+
+# A plain DNS hostname: no scheme, port, path or credentials.
+HOSTNAME_PATTERN = re.compile(r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$')
 
 
 def is_secure_api_url(value):
@@ -41,3 +45,9 @@ def is_secure_api_url(value):
     if not parsed.hostname or parsed.username or parsed.password:
         return False
     return parsed.scheme == 'https' or (parsed.scheme == 'http' and parsed.hostname in LOCAL_HOSTS)
+
+
+def is_hostname(value):
+    """Accept a plain DNS hostname, which can only ever name the host of a URL or a socket connection."""
+    return isinstance(value, str) and bool(HOSTNAME_PATTERN.match(value))
+

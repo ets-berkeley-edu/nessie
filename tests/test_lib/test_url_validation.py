@@ -25,7 +25,7 @@ ENHANCEMENTS, OR MODIFICATIONS.
 
 import pytest
 
-from nessie.lib.url_validation import is_secure_api_url
+from nessie.lib.url_validation import is_hostname, is_secure_api_url
 
 
 class TestIsSecureApiUrl:
@@ -58,3 +58,31 @@ class TestIsSecureApiUrl:
     ])
     def test_rejected(self, url):
         assert not is_secure_api_url(url)
+
+
+class TestIsHostname:
+
+    @pytest.mark.parametrize('host', ['localhost', 'smtp.example.com', 'a-b.example.com', 'host1', '1.2.3.4', 'x' * 63 + '.example.com'])
+    def test_accepted(self, host):
+        assert is_hostname(host)
+
+    @pytest.mark.parametrize('host', [
+        None,
+        7,
+        '',
+        ' ',
+        'host name',
+        'smtp.example.com ',
+        'smtp.example.com:587',
+        'https://smtp.example.com',
+        'smtp.example.com/path',
+        'user@smtp.example.com',
+        '-leading.example.com',
+        'trailing-.example.com',
+        'double..dot.example.com',
+        '.leading-dot.example.com',
+        'under_score.example.com',
+    ])
+    def test_rejected(self, host):
+        assert not is_hostname(host)
+

@@ -26,20 +26,18 @@ ENHANCEMENTS, OR MODIFICATIONS.
 import base64
 import hashlib
 import hmac
-import re
 from datetime import datetime
 from urllib.parse import urlparse, urlunparse
 
 from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
+from nessie.lib.url_validation import is_hostname
 
 """Client code to connect to the Canvas Data API."""
 
 CANVAS_DATA_API_SECRET_ID = 'canvas-data-api'  # noqa: S105
 
-# A plain DNS hostname: no scheme, port, path or credentials, so it can only ever name the host of an https URL.
-HOSTNAME_PATTERN = re.compile(r'^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$')
 
 
 @fixture('canvas_data_file_sync')
@@ -72,7 +70,7 @@ def get_settings():
         credential_keys = ('api_key', 'api_secret')
         problems += [f'"{key}" must be a non-empty string' for key in credential_keys if not (isinstance(secret.get(key), str) and secret[key])]
         host = secret.get('host')
-        if not (isinstance(host, str) and HOSTNAME_PATTERN.match(host)):
+        if not is_hostname(host):
             problems.append('"host" must be a hostname, without a scheme, port or path')
     if problems:
         raise RuntimeError(f'Canvas Data API settings unavailable (secret id {CANVAS_DATA_API_SECRET_ID}): {"; ".join(problems)}')

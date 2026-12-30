@@ -29,10 +29,6 @@ import os
 # Base directory for the application (one level up from this config file).
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
-# bConnected On-Premise (bCOP) SMTP server
-BCOP_SMTP_PORT = 587
-BCOP_SMTP_SERVER = 'bcop.berkeley.edu'
-
 BLUE_SFTP_HOST = 'hostname'
 BLUE_SFTP_PORT = 22
 BLUE_SFTP_USER = 'username'
