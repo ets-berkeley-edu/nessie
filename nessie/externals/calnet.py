@@ -51,11 +51,14 @@ BATCH_QUERY_MAXIMUM = 500
 LDAP_SECRET_ID = 'ldap'  # noqa: S105
 
 
-def get_ldap_password():
+def get_ldap_settings():
+    """Return the LDAP server host, bind DN and bind password, or raise RuntimeError if the secret is missing or incomplete."""
     secret = secrets_manager.get_secret(LDAP_SECRET_ID)
-    if not secret:
-        raise RuntimeError(f'LDAP credentials unavailable (secret id {LDAP_SECRET_ID})')
-    return secret['password']
+    keys = ('host', 'bind', 'password')
+    missing = keys if not secret else [key for key in keys if not (isinstance(secret.get(key), str) and secret[key])]
+    if missing:
+        raise RuntimeError(f'LDAP settings unavailable (secret id {LDAP_SECRET_ID}, missing or invalid keys {list(missing)})')
+    return {key: secret[key] for key in keys}
 
 
 def client(app):
@@ -69,9 +72,10 @@ def client(app):
 class Client:
     def __init__(self, app):
         self.app = app
-        self.host = app.config['LDAP_HOST']
-        self.bind = app.config['LDAP_BIND']
-        self.password = get_ldap_password()
+        settings = get_ldap_settings()
+        self.host = settings['host']
+        self.bind = settings['bind']
+        self.password = settings['password']
         tls = ldap3.Tls(validate=ssl.CERT_REQUIRED)
         server = ldap3.Server(self.host, port=636, use_ssl=True, get_info=ldap3.ALL, tls=tls)
         self.server = server
@@ -138,9 +142,10 @@ class MockClient(Client):
 
     def __init__(self, app):
         self.app = app
-        self.host = app.config['LDAP_HOST']
-        self.bind = app.config['LDAP_BIND']
-        self.password = get_ldap_password()
+        settings = get_ldap_settings()
+        self.host = settings['host']
+        self.bind = settings['bind']
+        self.password = settings['password']
         server = ldap3.Server.from_definition(self.host, _fixture_path('server_info'), _fixture_path('server_schema'))
         self.server = server
 

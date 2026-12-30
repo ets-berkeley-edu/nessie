@@ -33,7 +33,7 @@ from nessie.externals import b_connected
 from tests.util import override_config
 
 RECIPIENT = {'name': 'Oski Bear', 'email': 'oski@example.com'}
-SECRET = {'username': 'smtp-user', 'password': 'smtp-pass'}
+SECRET = {'host': 'smtp.example.com', 'port': 587, 'username': 'smtp-user', 'password': 'smtp-pass'}
 
 
 class FakeSmtp:
@@ -46,6 +46,15 @@ class FakeSmtp:
         self.port = port
         self.calls = []
         FakeSmtp.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def noop(self):
+        self.calls.append(('noop',))
 
     def starttls(self):
         self.calls.append(('starttls',))
@@ -88,7 +97,7 @@ class TestBConnected:
         ):
             assert b_connected.BConnected().send('hello', RECIPIENT, 'Subject')
         smtp = fake_smtp.instances[0]
-        assert (smtp.server, smtp.port) == (app.config['BCOP_SMTP_SERVER'], app.config['BCOP_SMTP_PORT'])
+        assert (smtp.server, smtp.port) == ('smtp.example.com', 587)
         steps = [call[0] for call in smtp.calls]
         assert steps.index('starttls') < steps.index('login') < steps.index('sendmail')
         assert ('login', 'smtp-user', 'smtp-pass') in smtp.calls
@@ -101,9 +110,9 @@ class TestBConnected:
                 Name='nessie/qa/bcop-smtp',
                 SecretString=json.dumps(SECRET),
             )
-            assert b_connected.get_smtp_credentials() == ('smtp-user', 'smtp-pass')
+            assert b_connected.get_smtp_settings() == SECRET
 
-    @pytest.mark.parametrize('missing_key', [None, 'username', 'password'])
+    @pytest.mark.parametrize('missing_key', [None, 'host', 'port', 'username', 'password'])
     def test_incomplete_secret_fails_before_connecting(self, app, fake_smtp, missing_key):
         secret = None if missing_key is None else {k: v for k, v in SECRET.items() if k != missing_key}
         overrides = {} if secret is None else {'bcop-smtp': secret}
@@ -116,8 +125,47 @@ class TestBConnected:
             b_connected.BConnected().send('hello', RECIPIENT, 'Subject')
         assert not fake_smtp.instances
 
-    def test_server_and_port_stay_in_config_credentials_do_not(self, app):
-        assert app.config['BCOP_SMTP_SERVER']
-        assert app.config['BCOP_SMTP_PORT']
-        assert 'BCOP_SMTP_USERNAME' not in app.config
-        assert 'BCOP_SMTP_PASSWORD' not in app.config
+    def test_ping_needs_only_the_host_and_port(self, app, fake_smtp):
+        with override_config(app, 'SECRETS_OVERRIDES', {'bcop-smtp': {'host': 'smtp.example.com', 'port': '2525'}}):
+            assert b_connected.BConnected().ping()
+        smtp = fake_smtp.instances[0]
+        assert (smtp.server, smtp.port) == ('smtp.example.com', 2525)
+        assert smtp.calls == [('noop',)]
+
+    def test_constructing_the_client_never_touches_secrets(self, app, monkeypatch):
+        def fail(_secret_id, **_kwargs):
+            raise AssertionError('secret should not be fetched')
+
+        monkeypatch.setattr(b_connected.secrets_manager, 'get_secret', fail)
+        with override_config(app, 'SECRETS_OVERRIDES', {}):
+            b_connected.BConnected()
+
+    @pytest.mark.parametrize('port', [587, '587', 25, 65535])
+    def test_port_is_returned_as_an_int(self, app, port):
+        with override_config(app, 'SECRETS_OVERRIDES', {'bcop-smtp': {**SECRET, 'port': port}}):
+            assert b_connected.get_smtp_settings()['port'] == int(port)
+
+    @pytest.mark.parametrize('bad', [
+        {'host': ''},
+        {'host': None},
+        {'host': 'smtp.example.com:587'},
+        {'host': 'smtp://smtp.example.com'},
+        {'host': 'smtp.example.com/x'},
+        {'host': 'user@smtp.example.com'},
+        {'host': 'smtp example.com'},
+        {'port': 0},
+        {'port': 65536},
+        {'port': -1},
+        {'port': 'smtp'},
+        {'port': True},
+        {'port': None},
+    ])
+    def test_invalid_host_or_port_raises_without_leaking_values(self, app, bad):
+        with override_config(app, 'SECRETS_OVERRIDES', {'bcop-smtp': {**SECRET, **bad}}), pytest.raises(RuntimeError, match='unavailable') as error:
+            b_connected.get_smtp_settings()
+        assert 'smtp-pass' not in str(error.value)
+        assert 'smtp.example.com' not in str(error.value)
+
+    def test_nothing_about_the_server_or_account_is_in_config(self, app):
+        for key in ('BCOP_SMTP_SERVER', 'BCOP_SMTP_PORT', 'BCOP_SMTP_USERNAME', 'BCOP_SMTP_PASSWORD'):
+            assert key not in app.config

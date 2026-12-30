@@ -23,23 +23,39 @@ SOFTWARE AND ACCOMPANYING DOCUMENTATION, IF ANY, PROVIDED HEREUNDER IS PROVIDED
 ENHANCEMENTS, OR MODIFICATIONS.
 """
 
-from flask import current_app as app
+import re
+
 from requests.auth import HTTPBasicAuth
 
 from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
+from nessie.lib.url_validation import is_secure_api_url
 
 """YouCanBookMe API."""
 
 YCBM_SECRET_ID = 'ycbm'  # noqa: S105
 
+# The organization id becomes a segment of the request path, so allow only characters that cannot alter the URL's structure.
+ORGANIZATION_ID_PATTERN = re.compile(r'^[A-Za-z0-9._-]+$')
+
 
 def get_secret():
+    """Return the secret's base_url, organization_uuid, username and password, or raise RuntimeError. Messages never include values."""
     secret = secrets_manager.get_secret(YCBM_SECRET_ID)
-    missing = [key for key in ('username', 'password', 'organization_uuid') if not secret or not secret.get(key)]
-    if missing:
-        raise RuntimeError(f'YCBM credentials unavailable (secret id {YCBM_SECRET_ID}, missing keys {missing})')
+    problems = []
+    if not secret:
+        problems.append('secret not found')
+    else:
+        credential_keys = ('username', 'password')
+        problems += [f'"{key}" must be a non-empty string' for key in credential_keys if not (isinstance(secret.get(key), str) and secret[key])]
+        organization = secret.get('organization_uuid')
+        if not (isinstance(organization, str) and ORGANIZATION_ID_PATTERN.match(organization)):
+            problems.append('"organization_uuid" must be letters, digits, dots, hyphens or underscores')
+        if not is_secure_api_url(secret.get('base_url')):
+            problems.append('"base_url" must be an https URL (http only for a local mock server) with no embedded credentials')
+    if problems:
+        raise RuntimeError(f'YCBM settings unavailable (secret id {YCBM_SECRET_ID}): {"; ".join(problems)}')
     return secret
 
 
@@ -54,7 +70,7 @@ def get_bookings_for_date(date):
     # Fetch the secret once per call, not once per page of results.
     secret = get_secret()
     auth = get_basic_auth(secret)
-    base_url = app.config['YCBM_BASE_URL'].rstrip('/')
+    base_url = secret['base_url'].rstrip('/')
     url = http.build_url(
         f"{base_url}/{secret['organization_uuid']}/bookings",
         {

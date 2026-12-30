@@ -48,7 +48,7 @@ class TriggerCD2QueryJobs(BackgroundJob):
             environment_name = app.config['LOCH_S3_BUCKET']
 
             # Change table name dynamically as needed
-            table = dynamodb_resource.Table(app.config['CD2_DYNAMODB_METADATA_TABLE'])
+            table = dynamodb_resource.Table(canvas_data_2.get_cd2_resource_names()['dynamodb_metadata_table'])
 
             # Prepare the item for insertion
             item = {

@@ -35,6 +35,7 @@ from flask import current_app as app
 from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
+from nessie.lib.url_validation import is_secure_api_url
 
 """Client code to connect to the Canvas API."""
 
@@ -78,8 +79,9 @@ MAX_REPORT_RETRIEVAL_ATTEMPTS = 180
 
 
 def get_csv_report(report_type, download_path=None, term_id=None):
-    canvas = _get_canvas_client()
-    account = canvas.get_account(app.config['CANVAS_BERKELEY_ACCOUNT_ID'])
+    settings = get_settings()
+    canvas = _get_canvas_client(settings)
+    account = canvas.get_account(settings['account_id'])
     parameters = {report_type: 1}
     if term_id:
         parameters['enrollment_term'] = f'sis_term_id:TERM:{term_id}'
@@ -118,20 +120,21 @@ def get_csv_report(report_type, download_path=None, term_id=None):
     app.logger.error(f'Failed to retrieve CSV {report_type} report after {MAX_REPORT_RETRIEVAL_ATTEMPTS} attempts')
 
 
-def build_url(path, query=None):
-    working_url = app.config['CANVAS_HTTP_URL'] + path
+def build_url(path, query=None, settings=None):
+    working_url = (settings or get_settings())['url'].rstrip('/') + path
     return http.build_url(working_url, query)
 
 
-def authorized_request(url, tokens=None):
-    auth_headers = {'Authorization': f'Bearer {_get_token(tokens)}'}
+def authorized_request(url, settings=None):
+    auth_headers = {'Authorization': f'Bearer {_get_token(settings)}'}
     return http.request(url, auth_headers)
 
 
 def request(path, mock, query=None):
-    url = build_url(path, query)
+    settings = get_settings()
+    url = build_url(path, query, settings)
     with mock(url):
-        response = authorized_request(url)
+        response = authorized_request(url, settings)
         if response:
             return response.json()
 
@@ -140,16 +143,17 @@ def paged_request(path, mock, query=None):
     if query is None:
         query = {}
     query['per_page'] = 100
+    # Fetch the settings once; a token is still chosen at random for each page request.
+    settings = get_settings()
     url = build_url(
         path,
         query,
+        settings,
     )
     results = []
-    # Fetch the token list once; a token is still chosen at random for each page request.
-    tokens = _get_tokens()
     while url:
         with mock(url):
-            response = authorized_request(url, tokens)
+            response = authorized_request(url, settings)
             if not response:
                 return None
             results.extend(response.json())
@@ -157,20 +161,36 @@ def paged_request(path, mock, query=None):
     return results
 
 
-def _get_canvas_client():
+def _get_canvas_client(settings=None):
+    settings = settings or get_settings()
     return Canvas(
-        base_url=app.config['CANVAS_HTTP_URL'],
-        access_token=_get_token(),
+        base_url=settings['url'].rstrip('/'),
+        access_token=_get_token(settings),
     )
 
 
-def _get_tokens():
+def get_settings():
+    """Return the secret's url, account_id and tokens, or raise RuntimeError if it is missing or malformed. Messages never include values."""
     secret = secrets_manager.get_secret(CANVAS_HTTP_SECRET_ID)
-    tokens = secret and secret.get('tokens')
-    if not isinstance(tokens, list) or not tokens:
-        raise RuntimeError(f'Canvas HTTP tokens unavailable (secret id {CANVAS_HTTP_SECRET_ID}, key "tokens" must be a non-empty list)')
-    return tokens
+    problems = []
+    if not secret:
+        problems.append('secret not found')
+    else:
+        if not is_secure_api_url(secret.get('url')):
+            problems.append('"url" must be an https URL (http only for a local mock server) with no embedded credentials')
+        if not _valid_account_id(secret.get('account_id')):
+            problems.append('"account_id" must be an integer')
+        tokens = secret.get('tokens')
+        if not isinstance(tokens, list) or not tokens or not all(isinstance(t, str) and t for t in tokens):
+            problems.append('"tokens" must be a non-empty list of non-empty strings')
+    if problems:
+        raise RuntimeError(f'Canvas HTTP settings unavailable (secret id {CANVAS_HTTP_SECRET_ID}): {"; ".join(problems)}')
+    return {'url': secret['url'], 'account_id': int(secret['account_id']), 'tokens': secret['tokens']}
 
 
-def _get_token(tokens=None):
-    return random.choice(tokens or _get_tokens())
+def _valid_account_id(value):
+    return (isinstance(value, int) and not isinstance(value, bool) and value > 0) or (isinstance(value, str) and value.isdigit() and int(value) > 0)
+
+
+def _get_token(settings=None):
+    return random.choice((settings or get_settings())['tokens'])

@@ -27,21 +27,18 @@ import json
 import os
 
 from flask import current_app as app
+from flask_login import current_user
 
 from nessie import __version__ as version
 from nessie import db
-from nessie.externals import redshift
+from nessie.externals import redshift, secrets_manager
 from nessie.lib.berkeley import current_term_id, current_term_name, future_term_id
 from nessie.lib.http import tolerant_jsonify
 
 PUBLIC_CONFIGS = [
-    'ASC_ATHLETES_API_URL',
-    'CAL1CARD_PHOTO_API_URL',
     'CALENDLY_BASE_API_URL',
     'CALENDLY_FETCH_DAYS_AHEAD',
     'CALENDLY_FETCH_DAYS_BEHIND',
-    'CANVAS_DATA_HOST',
-    'CANVAS_HTTP_URL',
     'CAS_SERVER',
     'CURRENT_TERM',
     'EARLIEST_ACADEMIC_HISTORY_TERM_ID',
@@ -57,21 +54,51 @@ PUBLIC_CONFIGS = [
     'NESSIE_ENV',
     'WORKER_QUEUE_ENABLED',
     'WORKER_THREADS',
-    'YCBM_BASE_URL',
     'YCBM_FETCH_DAYS_AHEAD',
     'YCBM_FETCH_DAYS_BEHIND',
 ]
 
 
+# Non-secret values that live inside a secret but that signed-in operators should still see on the Configs page, as
+# (secret id, key within the secret, config name that determines the response key). Only the named key is ever read out.
+SECRET_DISPLAY_FIELDS = [
+    ('asc-athletes-api', 'url', 'ASC_ATHLETES_API_URL'),
+    ('cal1card-photo-api', 'url', 'CAL1CARD_PHOTO_API_URL'),
+    ('canvas-http', 'url', 'CANVAS_HTTP_URL'),
+    ('canvas-data-api', 'host', 'CANVAS_DATA_HOST'),
+    ('ycbm', 'base_url', 'YCBM_BASE_URL'),
+]
+SECRET_DISPLAY_CACHE_SECONDS = 300
+
+
+def _to_api_key(key):
+    chunks = key.split('_')
+    return f"{chunks[0].lower()}{''.join(chunk.title() for chunk in chunks[1:])}"
+
+
+def _secret_display_values():
+    """Return {response key: value} for each display field, with None where a value cannot be read. Never raises."""
+    values = {}
+    for secret_id, key, config_name in SECRET_DISPLAY_FIELDS:
+        value = None
+        try:
+            secret = secrets_manager.get_secret(secret_id, cache_seconds=SECRET_DISPLAY_CACHE_SECONDS)
+            candidate = secret.get(key) if secret else None
+            value = candidate if isinstance(candidate, str) else None
+        except Exception:
+            # The Configs page is not worth failing the app's start-up over.
+            app.logger.exception(f'Failed to read {key} from secret {secret_id} for the config display')
+        values[_to_api_key(config_name)] = value
+    return values
+
+
 @app.route('/api/config')
 def app_config():
-    def _to_api_key(key):
-        chunks = key.split('_')
-        return f"{chunks[0].lower()}{''.join(chunk.title() for chunk in chunks[1:])}"
-
     return tolerant_jsonify(
         {
             **dict((_to_api_key(key), app.config[key] if key in app.config else None) for key in PUBLIC_CONFIGS),
+            # Visible only to signed-in users; anonymous callers never trigger a secret lookup.
+            **(_secret_display_values() if current_user.is_authenticated else {}),
             **{
                 'currentEnrollmentTerm': current_term_name(),
                 'currentEnrollmentTermId': int(current_term_id()),

@@ -30,6 +30,7 @@ from contextlib import contextmanager
 
 import boto3
 import moto
+from flask import g
 
 from nessie.externals import rds
 
@@ -79,6 +80,16 @@ def assert_background_job_status(prefix):
     assert background_job_status_results[0]['status'] == 'succeeded'
     assert background_job_status_results[0]['created_at']
     assert background_job_status_results[0]['updated_at'] > background_job_status_results[0]['created_at']
+
+
+def login(client, uid=1111111):
+    """Sign a test client in as an authorized user, by writing the session that Flask-Login reads."""
+    # Flask-Login caches the current user on flask.g, and the test session keeps a single app context alive, so a user cached by an
+    # earlier request would otherwise win over the session written below.
+    g.pop('_login_user', None)
+    with client.session_transaction() as session:
+        session['_user_id'] = str(uid)
+        session['_fresh'] = True
 
 
 def credentials(_app=None):

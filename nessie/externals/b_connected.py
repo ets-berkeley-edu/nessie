@@ -31,15 +31,12 @@ from smtplib import SMTP
 from flask import current_app as app
 
 from nessie.externals import secrets_manager
+from nessie.lib.url_validation import is_hostname
 
 BCOP_SMTP_SECRET_ID = 'bcop-smtp'  # noqa: S105
 
 
 class BConnected:
-
-    def __init__(self):
-        self.bcop_smtp_port = app.config['BCOP_SMTP_PORT']
-        self.bcop_smtp_server = app.config['BCOP_SMTP_SERVER']
 
     def send(
             self,
@@ -55,13 +52,13 @@ class BConnected:
         subject_line = _decorated_subject_line(subject_line)
 
         def _send():
-            # Credentials are needed only when actually sending, so fetch them here and before connecting.
-            username, password = get_smtp_credentials()
-            smtp = SMTP(self.bcop_smtp_server, port=self.bcop_smtp_port)
+            # The server and credentials are needed only when actually sending, so fetch them here and before connecting.
+            settings = get_smtp_settings()
+            smtp = SMTP(settings['host'], port=settings['port'])
             # TLS encryption
             smtp.starttls()
             smtp.set_debuglevel(app.logger.level == logging.DEBUG)
-            smtp.login(username, password)
+            smtp.login(settings['username'], settings['password'])
 
             emails_sent_to = set()
             from_address = f"Nessie Operations <{app.config['EMAIL_FROM_ADDRESS']}>"
@@ -99,7 +96,8 @@ class BConnected:
         return True
 
     def ping(self):
-        with SMTP(self.bcop_smtp_server, port=self.bcop_smtp_port) as smtp:
+        settings = get_smtp_settings(require_credentials=False)
+        with SMTP(settings['host'], port=settings['port']) as smtp:
             smtp.noop()
             return True
 
@@ -112,12 +110,32 @@ class BConnected:
             return [user['email']]
 
 
-def get_smtp_credentials():
+def get_smtp_settings(require_credentials=True):
+    """Return the secret's host and port, plus username and password unless require_credentials is False.
+
+    Raises RuntimeError, naming the keys but never their values, if the secret is missing or any needed key is invalid.
+    """
     secret = secrets_manager.get_secret(BCOP_SMTP_SECRET_ID)
-    missing = [key for key in ('username', 'password') if not secret or not secret.get(key)]
-    if missing:
-        raise RuntimeError(f'bCOP SMTP credentials unavailable (secret id {BCOP_SMTP_SECRET_ID}, missing keys {missing})')
-    return secret['username'], secret['password']
+    problems = []
+    if not secret:
+        problems.append('secret not found')
+    else:
+        if not is_hostname(secret.get('host')):
+            problems.append('"host" must be a hostname')
+        if not _valid_port(secret.get('port')):
+            problems.append('"port" must be an integer from 1 to 65535')
+        if require_credentials:
+            credential_keys = ('username', 'password')
+            problems += [f'"{key}" must be a non-empty string' for key in credential_keys if not (isinstance(secret.get(key), str) and secret[key])]
+    if problems:
+        raise RuntimeError(f'bCOP SMTP settings unavailable (secret id {BCOP_SMTP_SECRET_ID}): {"; ".join(problems)}')
+    keys = ('host', 'port', 'username', 'password') if require_credentials else ('host', 'port')
+    return {**{key: secret[key] for key in keys}, 'port': int(secret['port'])}
+
+
+def _valid_port(value):
+    is_int = isinstance(value, int) and not isinstance(value, bool)
+    return (is_int or (isinstance(value, str) and value.isdigit())) and 0 < int(value) < 65536
 
 
 def _decorated_subject_line(subject_line):

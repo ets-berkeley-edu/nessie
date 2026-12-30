@@ -30,15 +30,16 @@ from requests.auth import HTTPBasicAuth
 from nessie.externals import secrets_manager
 from nessie.lib import http
 from nessie.lib.mockingbird import fixture
+from nessie.lib.url_validation import is_secure_api_url
 
 """Official access to Cal1Card photos."""
 
 CAL1CARD_SECRET_ID = 'cal1card-photo-api'  # noqa: S105
 
 
-def get_cal1card_photo(uid, auth=None):
-    """Fetch a photo. Callers making many requests should build auth once with cal1card_api_auth() and pass it in."""
-    response = _get_cal1card_photo(uid, auth=auth)
+def get_cal1card_photo(uid, settings=None):
+    """Fetch a photo. Callers making many requests should fetch settings once with get_settings() and pass them in."""
+    response = _get_cal1card_photo(uid, settings=settings)
     if response:
         return response.content
     else:
@@ -49,14 +50,25 @@ def get_cal1card_photo(uid, auth=None):
 
 
 @fixture('cal1card_photo_{uid}.jpg')
-def _get_cal1card_photo(uid, auth=None, mock=None):
-    url = http.build_url(f"{app.config['CAL1CARD_PHOTO_API_URL']}/v1/thumbnail/{uid}", {'id-type': 'campus-uid'})
+def _get_cal1card_photo(uid, settings=None, mock=None):
+    settings = settings or get_settings()
+    url = http.build_url(f"{settings['url'].rstrip('/')}/v1/thumbnail/{uid}", {'id-type': 'campus-uid'})
     with mock(url):
-        return http.request(url, auth=auth or cal1card_api_auth(), timeout=app.config['CAL1CARD_PHOTO_API_TIMEOUT'])
+        auth = HTTPBasicAuth(settings['username'], settings['password'])
+        return http.request(url, auth=auth, timeout=app.config['CAL1CARD_PHOTO_API_TIMEOUT'])
 
 
-def cal1card_api_auth():
+def get_settings():
+    """Return the secret's url, username and password, or raise RuntimeError if it is missing or malformed. Messages never include values."""
     secret = secrets_manager.get_secret(CAL1CARD_SECRET_ID)
+    problems = []
     if not secret:
-        raise RuntimeError(f'Cal1Card photo API credentials unavailable (secret id {CAL1CARD_SECRET_ID})')
-    return HTTPBasicAuth(secret['username'], secret['password'])
+        problems.append('secret not found')
+    else:
+        credential_keys = ('username', 'password')
+        problems += [f'"{key}" must be a non-empty string' for key in credential_keys if not (isinstance(secret.get(key), str) and secret[key])]
+        if not is_secure_api_url(secret.get('url')):
+            problems.append('"url" must be an https URL (http only for a local mock server) with no embedded credentials')
+    if problems:
+        raise RuntimeError(f'Cal1Card photo API settings unavailable (secret id {CAL1CARD_SECRET_ID}): {"; ".join(problems)}')
+    return {key: secret[key] for key in ('url', 'username', 'password')}

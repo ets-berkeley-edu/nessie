@@ -29,10 +29,6 @@ import os
 # Base directory for the application (one level up from this config file).
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
-# bConnected On-Premise (bCOP) SMTP server
-BCOP_SMTP_PORT = 587
-BCOP_SMTP_SERVER = 'bcop.berkeley.edu'
-
 BLUE_SFTP_HOST = 'hostname'
 BLUE_SFTP_PORT = 22
 BLUE_SFTP_USER = 'username'
@@ -66,7 +62,6 @@ AWS_S3_SESSION_DURATION = 3600
 # Ignored in prod.
 SECRETS_OVERRIDES = {}
 
-ASC_ATHLETES_API_URL = 'https://secreturl.berkeley.edu/intensives.php'
 # We cut over on this day of the year, on or about August 1.
 ASC_ACAD_YR_CUTOVER = 214
 
@@ -90,7 +85,6 @@ BOAC_REFRESHERS = [
     },
 ]
 
-CAL1CARD_PHOTO_API_URL = 'https://secreturl.berkeley.edu/photos'
 CAL1CARD_PHOTO_API_THROTTLE = 0.5
 CAL1CARD_PHOTO_API_TIMEOUT = 15
 
@@ -99,14 +93,6 @@ CALENDLY_FETCH_DAYS_AHEAD = 30
 CALENDLY_FETCH_DAYS_BEHIND = 3
 CALENDLY_RETRY_IF_API_ERROR = False
 
-CANVAS_DATA_HOST = 'foo.instructure.com'
-
-CANVAS_BERKELEY_ACCOUNT_ID = 1
-CANVAS_HTTP_URL = 'https://wottsamatta.instructure.com'
-
-CD2_INGEST_LAMBDA_NAME = '<lambda name>'
-CD2_METADATA_TABLE_ENV_INDEX = 'environment index'
-CD2_DYNAMODB_METADATA_TABLE = '<dynamoDB CD2 metadata table>'
 CD2_ZERO_COUNT_ACCEPTABLE = False
 
 # If set to 'auto', the next three items will use defaults based on SIS term definitions.
@@ -157,8 +143,6 @@ JOB_BI_GRANT_READONLY_ACCESS = {}
 JOB_BI_REFRESH_BCOURSES_SERVICE_CD2 = {}
 JOB_BI_REFRESH_BOA_ADVISING = {}
 
-LDAP_HOST = 'ldap-test.berkeley.edu'
-LDAP_BIND = 'mybind'
 
 # Loch EDX configs
 LOCH_EDX_NESSIE_ENV = 'deployment env'
@@ -300,12 +284,9 @@ TIMEZONE = 'America/Los_Angeles'
 
 VUE_LOCALHOST_BASE_URL = None
 
-WORKER_HOST = 'hard-working-nessie.berkeley.edu'
-
 # Thread queues will be ignored if "highlands" is embedded in the EB_ENVIRONMENT environment variable.
 WORKER_QUEUE_ENABLED = True
 WORKER_THREADS = 5
 
-YCBM_BASE_URL = 'https://api.youcanbook.me/v1/'
 YCBM_FETCH_DAYS_AHEAD = 7
 YCBM_FETCH_DAYS_BEHIND = 3

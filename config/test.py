@@ -31,14 +31,25 @@ TESTING = True
 
 # Fake credentials so that mocked-HTTP tests never reach Secrets Manager.
 SECRETS_OVERRIDES = {
+    'ldap': {'host': 'ldap-test.berkeley.edu', 'bind': 'mybind', 'password': 'test-password'},
     'redshift': {'dbname': 'nessie_redshift_test', 'host': 'localhost', 'port': 5432, 'username': 'nessie', 'password': 'nessie'},
-    'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
-    'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
+    'nessie-api': {
+        'username': 'username',
+        'password': 'password',
+        'upload_keys': ['test-upload-key'],
+        'worker_host': 'hard-working-nessie.berkeley.edu',
+    },
+    'ycbm': {
+        'base_url': 'https://api.youcanbook.me/v1/',
+        'username': 'test-user',
+        'password': 'test-password',
+        'organization_uuid': 'test-org-uuid',
+    },
     'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
-    'asc-athletes-api': {'api_key': 'test-key'},
-    'canvas-data-api': {'api_key': 'test-key', 'api_secret': 'test-secret'},
-    'canvas-http': {'tokens': ['test-token-1', 'test-token-2']},
-    'cal1card-photo-api': {'username': 'test-user', 'password': 'test-password'},
+    'asc-athletes-api': {'api_key': 'test-key', 'url': 'https://secreturl.berkeley.edu/intensives.php'},
+    'canvas-data-api': {'host': 'foo.instructure.com', 'api_key': 'test-key', 'api_secret': 'test-secret'},
+    'canvas-http': {'url': 'https://wottsamatta.instructure.com', 'account_id': 1, 'tokens': ['test-token-1', 'test-token-2']},
+    'cal1card-photo-api': {'url': 'https://secreturl.berkeley.edu/photos', 'username': 'test-user', 'password': 'test-password'},
 }
 
 API_UPLOAD_BUCKETS = ['mock-bucket', 'mock-bucket-2']

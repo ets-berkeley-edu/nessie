@@ -27,14 +27,15 @@ from datetime import datetime, timezone
 
 from flask import current_app as app
 
-from nessie.externals import dynamodb
+from nessie.externals import canvas_data_2, dynamodb
 
 
 def get_cd2_query_jobs_by_date_and_environment(date_str=None, environment=None):
     try:
         # Initialize the DynamoDB resource
         dynamodb_resource = dynamodb.get_client()
-        table = dynamodb_resource.Table(app.config['CD2_DYNAMODB_METADATA_TABLE'])
+        resource_names = canvas_data_2.get_cd2_resource_names()
+        table = dynamodb_resource.Table(resource_names['dynamodb_metadata_table'])
 
         if date_str is None:
             date_str = datetime.now(timezone.utc).strftime('%Y-%m-%d')
@@ -51,7 +52,7 @@ def get_cd2_query_jobs_by_date_and_environment(date_str=None, environment=None):
             }
 
             response = table.query(
-                IndexName=app.config['CD2_METADATA_TABLE_ENV_INDEX'],
+                IndexName=resource_names['metadata_table_env_index'],
                 KeyConditionExpression=key_condition_expression,
                 ExpressionAttributeValues=expression_attribute_values,
             )
@@ -118,8 +119,7 @@ def update_cd2_metadata(primary_key_name, primary_key_value, sort_key_name=None,
     try:
         # Initialize the DynamoDB resource
         dynamodb_resource = dynamodb.get_client()
-        table_name = app.config.get('CD2_DYNAMODB_METADATA_TABLE')
-        table = dynamodb_resource.Table(table_name)
+        table = dynamodb_resource.Table(canvas_data_2.get_cd2_resource_names()['dynamodb_metadata_table'])
 
         # Add `updated_at` field with the current timestamp
         metadata_updates = metadata_updates or {}

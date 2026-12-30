@@ -32,7 +32,7 @@ import pytest
 from nessie.externals import canvas_data_2, secrets_manager
 from tests.util import override_config
 
-CD2_SECRET = {'DAP_CLIENT_ID': 'id', 'DAP_CLIENT_SECRET': 'secret', 'DAP_API_URL': 'https://dap.example.com'}
+CD2_SECRET = {'dap_client_id': 'id', 'dap_client_secret': 'secret', 'dap_api_url': 'https://dap.example.com'}
 
 
 @pytest.fixture
@@ -88,7 +88,7 @@ class TestGetSecret:
         monkeypatch.setenv('EB_ENVIRONMENT', 'nessie-highlands-qa')
         secret = canvas_data_2.get_cd2_secret()
         assert secret['ENV'] == 'qa'
-        assert secret['DAP_API_URL'] == 'https://dap.example.com'
+        assert secret['dap_api_url'] == 'https://dap.example.com'
 
     def test_missing_secret_returns_none(self, app, secrets_mock, monkeypatch):  # noqa: ARG002
         monkeypatch.setenv('EB_ENVIRONMENT', 'nessie-highlands-qa')
@@ -97,8 +97,8 @@ class TestGetSecret:
     def test_override_skips_aws(self, app, monkeypatch):
         """No moto here: an override must not make any AWS call."""
         monkeypatch.delenv('EB_ENVIRONMENT', raising=False)
-        with override_config(app, 'SECRETS_OVERRIDES', {'canvas-data-2': {'DAP_API_URL': 'http://localhost:9999'}}):
-            assert canvas_data_2.get_cd2_secret() == {'DAP_API_URL': 'http://localhost:9999'}
+        with override_config(app, 'SECRETS_OVERRIDES', {'canvas-data-2': {'dap_api_url': 'http://localhost:9999'}}):
+            assert canvas_data_2.get_cd2_secret() == {'dap_api_url': 'http://localhost:9999'}
 
     def test_override_ignored_in_prod(self, app, secrets_mock, monkeypatch):  # noqa: ARG002
         monkeypatch.setenv('EB_ENVIRONMENT', 'nessie-highlands-prod')
@@ -149,8 +149,8 @@ class TestSecretCache:
 
     def test_cache_returns_copies(self, app, counted):  # noqa: ARG002
         with override_config(app, 'SECRETS_OVERRIDES', {}):
-            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['DAP_API_URL'] = 'tampered'
-            assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['DAP_API_URL'] == 'https://dap.example.com'
+            secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['dap_api_url'] = 'tampered'
+            assert secrets_manager.get_secret('canvas-data-2', cache_seconds=60)['dap_api_url'] == 'https://dap.example.com'
 
     def test_failures_not_cached(self, app, counted):
         with override_config(app, 'SECRETS_OVERRIDES', {}):
