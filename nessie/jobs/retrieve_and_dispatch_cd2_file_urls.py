@@ -71,7 +71,7 @@ class RetrieveAndDispatchCD2FileUrls(BackgroundJob):
         return tables_missing_file_urls, files_to_sync
 
     def dispatch_for_download(self, cd2_file_urls):
-        lambda_function_name = app.config['CD2_INGEST_LAMBDA_NAME']
+        lambda_function_name = canvas_data_2.get_cd2_resource_names()['ingest_lambda_name']
         for file in cd2_file_urls:
             event_payload = file
             # Dispatch file payloads for processing to lambdas asynchronously and collect dispatch status

@@ -97,9 +97,6 @@ CALENDLY_FETCH_DAYS_AHEAD = 30
 CALENDLY_FETCH_DAYS_BEHIND = 3
 CALENDLY_RETRY_IF_API_ERROR = False
 
-CD2_INGEST_LAMBDA_NAME = '<lambda name>'
-CD2_METADATA_TABLE_ENV_INDEX = 'environment index'
-CD2_DYNAMODB_METADATA_TABLE = '<dynamoDB CD2 metadata table>'
 CD2_ZERO_COUNT_ACCEPTABLE = False
 
 # If set to 'auto', the next three items will use defaults based on SIS term definitions.
