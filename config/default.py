@@ -99,9 +99,6 @@ CALENDLY_RETRY_IF_API_ERROR = False
 
 CANVAS_DATA_HOST = 'foo.instructure.com'
 
-CANVAS_BERKELEY_ACCOUNT_ID = 1
-CANVAS_HTTP_URL = 'https://wottsamatta.instructure.com'
-
 CD2_INGEST_LAMBDA_NAME = '<lambda name>'
 CD2_METADATA_TABLE_ENV_INDEX = 'environment index'
 CD2_DYNAMODB_METADATA_TABLE = '<dynamoDB CD2 metadata table>'
