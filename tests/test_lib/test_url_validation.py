@@ -25,7 +25,7 @@ ENHANCEMENTS, OR MODIFICATIONS.
 
 import pytest
 
-from nessie.lib.url_validation import is_hostname, is_secure_api_url
+from nessie.lib.url_validation import is_host_with_optional_port, is_hostname, is_secure_api_url
 
 
 class TestIsSecureApiUrl:
@@ -85,4 +85,29 @@ class TestIsHostname:
     ])
     def test_rejected(self, host):
         assert not is_hostname(host)
+
+
+class TestIsHostWithOptionalPort:
+
+    @pytest.mark.parametrize('value', ['worker.example.com', 'worker.example.com:8443', 'localhost:5001', '127.0.0.1:1', 'a.b:65535'])
+    def test_accepted(self, value):
+        assert is_host_with_optional_port(value)
+
+    @pytest.mark.parametrize('value', [
+        None,
+        7,
+        '',
+        ':80',
+        'host:',
+        'host:0',
+        'host:65536',
+        'host:-1',
+        'host:80:80',
+        'host:http',
+        'ho st:80',
+        'https://host',
+        'host/path:80',
+    ])
+    def test_rejected(self, value):
+        assert not is_host_with_optional_port(value)
 

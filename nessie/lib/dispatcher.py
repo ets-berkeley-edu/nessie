@@ -26,10 +26,9 @@ ENHANCEMENTS, OR MODIFICATIONS.
 import base64
 from urllib.parse import urlunparse
 
-from flask import current_app as app
-
 from nessie.lib import api_credentials, http
 from nessie.lib.mockingbird import fixture
+from nessie.lib.url_validation import LOCAL_HOSTS
 
 """Client code allowing a 'highlands' instance to dispatch requests to the 'lowlands'."""
 
@@ -46,13 +45,11 @@ def dispatch(command, data=None, mock=None):
             return response
 
 
-def build_url(command):
-    # Dispatch goes over https unless testing locally.
-    if app.config['WORKER_HOST'].startswith('localhost'):
-        scheme = 'http'
-    else:
-        scheme = 'https'
-    return urlunparse([scheme, app.config['WORKER_HOST'], f'/api/job/{command}', '', '', ''])
+def build_url(command, worker_host=None):
+    worker_host = worker_host or api_credentials.get_worker_host()
+    # Dispatch goes over https unless testing against this machine. The match is exact, since the request carries credentials.
+    scheme = 'http' if worker_host.partition(':')[0] in LOCAL_HOSTS else 'https'
+    return urlunparse([scheme, worker_host, f'/api/job/{command}', '', '', ''])
 
 
 def request(url, data=None):

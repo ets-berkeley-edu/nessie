@@ -33,7 +33,12 @@ TESTING = True
 SECRETS_OVERRIDES = {
     'ldap': {'host': 'ldap-test.berkeley.edu', 'bind': 'mybind', 'password': 'test-password'},
     'redshift': {'dbname': 'nessie_redshift_test', 'host': 'localhost', 'port': 5432, 'username': 'nessie', 'password': 'nessie'},
-    'nessie-api': {'username': 'username', 'password': 'password', 'upload_keys': ['test-upload-key']},
+    'nessie-api': {
+        'username': 'username',
+        'password': 'password',
+        'upload_keys': ['test-upload-key'],
+        'worker_host': 'hard-working-nessie.berkeley.edu',
+    },
     'ycbm': {'username': 'test-user', 'password': 'test-password', 'organization_uuid': 'test-org-uuid'},
     'calendly': {'auth_token': 'test-token', 'organization_uuid': 'test-org-uuid'},
     'asc-athletes-api': {'api_key': 'test-key', 'url': 'https://secreturl.berkeley.edu/intensives.php'},

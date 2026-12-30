@@ -51,3 +51,13 @@ def is_hostname(value):
     """Accept a plain DNS hostname, which can only ever name the host of a URL or a socket connection."""
     return isinstance(value, str) and bool(HOSTNAME_PATTERN.match(value))
 
+
+def is_host_with_optional_port(value):
+    """Accept a hostname with an optional :port, such as 'worker.example.com' or 'localhost:5001'."""
+    if not isinstance(value, str):
+        return False
+    host, separator, port = value.partition(':')
+    if not is_hostname(host):
+        return False
+    return not separator or (port.isdigit() and 0 < int(port) < 65536)
+

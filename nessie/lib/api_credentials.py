@@ -24,8 +24,10 @@ ENHANCEMENTS, OR MODIFICATIONS.
 """
 
 from nessie.externals import secrets_manager
+from nessie.lib.url_validation import is_host_with_optional_port
 
-"""Credentials for Nessie's own API, shared by inbound auth (api/auth_helper) and outbound dispatch (lib/dispatcher)."""
+"""Credentials for Nessie's own API, and the address of the worker instances, shared by inbound auth (api/auth_helper) and outbound dispatch
+(lib/dispatcher). Each accessor requires only the keys it uses, so, for example, a worker instance needs no worker_host."""
 
 NESSIE_API_SECRET_ID = 'nessie-api'  # noqa: S105
 
@@ -34,26 +36,35 @@ CACHE_SECONDS = 300
 
 
 def get_api_credentials():
-    secret = _get_secret()
+    secret = _get_secret(credentials=True)
     return secret['username'], secret['password']
 
 
 def get_upload_keys():
-    return _get_secret()['upload_keys']
+    return _get_secret(upload_keys=True)['upload_keys']
 
 
-def _get_secret():
+def get_worker_host():
+    """Return the host (with optional :port) to which a highlands instance dispatches jobs."""
+    return _get_secret(worker_host=True)['worker_host']
+
+
+def _get_secret(credentials=False, upload_keys=False, worker_host=False):
     secret = secrets_manager.get_secret(NESSIE_API_SECRET_ID, cache_seconds=CACHE_SECONDS)
     problems = []
     if not secret:
         problems.append('secret not found')
     else:
-        problems += [f'"{key}" must be a non-empty string' for key in ('username', 'password') if not _non_empty_string(secret.get(key))]
-        keys = secret.get('upload_keys')
-        if not isinstance(keys, list) or not all(_non_empty_string(k) for k in keys):
-            problems.append('"upload_keys" must be a list of non-empty strings')
+        if credentials:
+            problems += [f'"{key}" must be a non-empty string' for key in ('username', 'password') if not _non_empty_string(secret.get(key))]
+        if upload_keys:
+            keys = secret.get('upload_keys')
+            if not isinstance(keys, list) or not all(_non_empty_string(k) for k in keys):
+                problems.append('"upload_keys" must be a list of non-empty strings')
+        if worker_host and not is_host_with_optional_port(secret.get('worker_host')):
+            problems.append('"worker_host" must be a hostname with an optional port')
     if problems:
-        raise RuntimeError(f'Nessie API credentials unavailable (secret id {NESSIE_API_SECRET_ID}): {"; ".join(problems)}')
+        raise RuntimeError(f'Nessie API settings unavailable (secret id {NESSIE_API_SECRET_ID}): {"; ".join(problems)}')
     return secret
 
 

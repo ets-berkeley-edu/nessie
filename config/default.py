@@ -284,8 +284,6 @@ TIMEZONE = 'America/Los_Angeles'
 
 VUE_LOCALHOST_BASE_URL = None
 
-WORKER_HOST = 'hard-working-nessie.berkeley.edu'
-
 # Thread queues will be ignored if "highlands" is embedded in the EB_ENVIRONMENT environment variable.
 WORKER_QUEUE_ENABLED = True
 WORKER_THREADS = 5
